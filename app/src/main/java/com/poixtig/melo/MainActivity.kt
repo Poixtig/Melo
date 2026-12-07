@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
 
     private var onAutoNextCallback: (() -> Unit)? = null
     private var onStreamRefreshCallback: ((String) -> Unit)? = null
-    private var onLanImportedCallback: ((MusicSource, String, String, String) -> Unit)? = null
+    private var onLanImportedCallback: (suspend (MusicSource, String, String, String) -> Unit)? = null
     private var lastModalCloseMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
