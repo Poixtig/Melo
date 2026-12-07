@@ -1,0 +1,64 @@
+name: Build Melo TV (armeabi-v7a)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Release version name (e.g. 1.0.0)"
+        required: false
+        default: "1.0.0"
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-tv-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.14.3
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Run Core Unit Tests
+        run: gradle :app:testReleaseUnitTest --stacktrace
+
+      - name: Assemble 32-bit armeabi-v7a Release APK
+        run: |
+          VERSION="${{ github.event.inputs.version_name || '1.0.0' }}"
+          gradle :app:assembleRelease -PMELO_VERSION_NAME="$VERSION" --stacktrace
+          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          APK_OUT="app/build/outputs/apk/release/Melo-TV-v${VERSION}-armeabi-v7a-release.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "APK_OUT=$APK_OUT" >> "$GITHUB_ENV"
+
+      - name: Upload TV APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Melo-TV-armeabi-v7a-APK
+          path: ${{ env.APK_OUT }}
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_OUT" --clobber
+          else
+            gh release create "$TAG" "$APK_OUT"               --title "Melo TV ${TAG}"               --notes "$(python3 -c 'import json; d=json.load(open("latest.json", encoding="utf-8")); print(d.get("notes") or "Melo TV release.")')"
+          fi

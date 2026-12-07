@@ -1,0 +1,9 @@
+{
+  "tag": "v1.0.0",
+  "version": "1.0.0",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v1.0.0/Melo-TV-v1.0.0-armeabi-v7a-release.apk",
+  "notes": "Melo TV v1.0.0 首版发布（多音源大屏音乐与高清 MV 客户端）：\n1. 多音源双主力架构：原生接入 QQ 音乐（动态 DJB2 g_tk、兼容 QQ/微信 Cookie、自建+收藏歌单、全量循环分页突破 100 首截断）与网易云音乐（800–803 严谨扫码状态机 + MUSIC_U 强校验 + 24h 自动续期 + trackIds 全量分页），并预留 Apple Music 局域网令牌扩展；\n2. 音质分级与试听识别：支持 臻品/杜比/Hi-Res → SQ 无损 FLAC → HQ 320k → 标准 4 档音质，精准识别网易云 45 秒试听（freeTrialInfo）并支持跨音源同名补救；\n3. 高清 MV 专区与一键看 MV：支持 QQ 音乐与网易云高清 MV 列表与全屏硬解播放（4K / HDR10 / 杜比视界 / 杜比音轨直出）；\n4. Apple Music 级极简美学：保留 60fps 轻量化流动极光背景（32×32 取色 + 单次 GPU 多光球径向渐变，零实时模糊）、双栏歌单页、大字双语滚动歌词与歌词选句跳转、无操作 6 秒沉浸态；\n5. 工程护城河：Android Keystore AES-256-GCM 加密凭证存储、多镜像竞速自动更新、脱敏运行诊断日志与局域网导出、严格 onPause/onStop 禁止后台出声及 CI 自动单元测试门禁。",
+  "releaseNotes": "Melo TV v1.0.0 首版发布（多音源大屏音乐与高清 MV 客户端）：\n1. 多音源双主力架构：原生接入 QQ 音乐（动态 DJB2 g_tk、兼容 QQ/微信 Cookie、自建+收藏歌单、全量循环分页突破 100 首截断）与网易云音乐（800–803 严谨扫码状态机 + MUSIC_U 强校验 + 24h 自动续期 + trackIds 全量分页），并预留 Apple Music 局域网令牌扩展；\n2. 音质分级与试听识别：支持 臻品/杜比/Hi-Res → SQ 无损 FLAC → HQ 320k → 标准 4 档音质，精准识别网易云 45 秒试听（freeTrialInfo）并支持跨音源同名补救；\n3. 高清 MV 专区与一键看 MV：支持 QQ 音乐与网易云高清 MV 列表与全屏硬解播放（4K / HDR10 / 杜比视界 / 杜比音轨直出）；\n4. Apple Music 级极简美学：保留 60fps 轻量化流动极光背景（32×32 取色 + 单次 GPU 多光球径向渐变，零实时模糊）、双栏歌单页、大字双语滚动歌词与歌词选句跳转、无操作 6 秒沉浸态；\n5. 工程护城河：Android Keystore AES-256-GCM 加密凭证存储、多镜像竞速自动更新、脱敏运行诊断日志与局域网导出、严格 onPause/onStop 禁止后台出声及 CI 自动单元测试门禁。"
+}

@@ -1,0 +1,5 @@
+-dontwarn org.bouncycastle.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-keepattributes *Annotation*
+-keep class com.poixtig.melo.data.model.** { *; }
