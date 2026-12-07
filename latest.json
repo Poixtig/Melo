@@ -1,9 +1,7 @@
 {
-  "tag": "v2.0.0",
-  "version": "2.0.0",
-  "versionName": "2.0.0",
-  "versionCode": 2,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v2.0.0/Melo-v2.0.0-armeabi-v7a-release.apk",
-  "notes": "Melo v2.0.0 基于 XTune 完整内核重构升级：\n1. 完整继承 XTune 原版大屏美学、Apple Music 级流动极光背景、双语逐字歌词与原生 armeabi-v7a FFmpeg 硬/软解音频引擎；\n2. 默认采用暗黑 Apple Music 风格图标与配套暗黑 16:9 横版封面，并修复切换图标（暗黑/红色/白色）时横版封面同步切换；\n3. 彻底突破歌单 100 首上限（后台循环分页拉全量），修复动态 DJB2 g_tk 与 M800.mp3 音质链路；\n4. 升级多镜像（gh-proxy.org / gh-proxy.com / GitHub Raw）并发竞速自动更新检查。",
-  "releaseNotes": "Melo v2.0.0 基于 XTune 完整内核重构升级：\n1. 完整继承 XTune 原版大屏美学、Apple Music 级流动极光背景、双语逐字歌词与原生 armeabi-v7a FFmpeg 硬/软解音频引擎；\n2. 默认采用暗黑 Apple Music 风格图标与配套暗黑 16:9 横版封面，并修复切换图标（暗黑/红色/白色）时横版封面同步切换；\n3. 彻底突破歌单 100 首上限（后台循环分页拉全量），修复动态 DJB2 g_tk 与 M800.mp3 音质链路；\n4. 升级多镜像（gh-proxy.org / gh-proxy.com / GitHub Raw）并发竞速自动更新检查。"
+  "versionName": "0.2.0",
+  "versionCode": 11,
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.2.0/Melo-v0.2.0-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.2.0",
+  "notes": "Melo v0.2.0：1:1 复刻 Apple Music 三套原生超椭圆图标与全出血 tvOS 横版封面；彻底修复网易云大屏扫码登录弹窗无法调出问题；恢复顶栏毛玻璃弹簧滑动选中动画与丝滑开屏启动动画。"
 }

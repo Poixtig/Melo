@@ -239,6 +239,15 @@ class InAppWebServer @Inject constructor(
             when {
                 method == "GET"  && path.startsWith("/api/stream/") -> handleStream(out, path.removePrefix("/api/stream/"))
                 method == "GET"  && path == "/qq"          -> send(out, 200, "text/html", qqLoginPage(query.getQueryParameter("saved") == "1"))
+                method == "GET"  && path == "/ncm"         -> send(out, 200, "text/html", ncmLoginPage(query.getQueryParameter("saved") == "1"))
+                method == "POST" && path == "/set-ncm-cookie" -> {
+                    val acc = com.qqmusictv.data.netease.NeteaseEngine.verifyAndSaveCookie(parseField(body, "cookie"))
+                    addLog("OK", if (acc.loggedIn) "网易云已登录: ${acc.nickname}" else "网易云 Cookie 校验失败，请确认包含 MUSIC_U")
+                    redirect(out, "/ncm?saved=1")
+                }
+                method == "POST" && path == "/clear-ncm-cookie" -> {
+                    com.qqmusictv.data.netease.NeteaseEngine.logout(); addLog("WARN", "网易云 Cookie 已清除"); redirect(out, "/ncm")
+                }
                 method == "POST" && path == "/set-qq-cookie" -> {
                     qqCookies.setCookie(parseField(body, "cookie"))
                     addLog("OK", if (qqCookies.hasLogin()) "QQ音乐 Cookie 已保存" else "Cookie 已保存，但缺少 uin 或 qqmusic_key")
@@ -254,7 +263,7 @@ class InAppWebServer @Inject constructor(
                 method == "GET"  && path == "/debug.zip"   -> sendDebugZip(out)
 
                 method == "GET"  && path == "/netlogs"     -> send(out, 200, "application/json", netLogsJson())
-                method == "GET"  && path == "/report"      -> send(out, 200, "text/plain", bugReport(), "Content-Disposition: attachment; filename=\"qqmusic-tv-bugreport.txt\"\r\n")
+                method == "GET"  && path == "/report"      -> send(out, 200, "text/plain", bugReport(), "Content-Disposition: attachment; filename=\"melo-bugreport.txt\"\r\n")
                 method == "POST" && path == "/clear-crash"        -> { com.qqmusictv.util.CrashReporter.clear(context); addLog("OK", "Crash log cleared"); redirect(out, "/") }
                 method == "POST" && path == "/set-token"          -> { val saved = applyToken(parseField(body, "mut").trim()); redirect(out, if (saved) "/?token=saved" else "/?token=invalid") }
                 method == "POST" && path == "/clear-token"         -> { prefs.setMUT(""); addLog("WARN","Token cleared"); redirect(out, "/") }
@@ -282,6 +291,8 @@ class InAppWebServer @Inject constructor(
     }
 
     /** Exchanges the stored cookie for a fresh vkey URL, then lets the player follow the redirect. */
+    fun clearStreamCache() { streamUrlCache.clear() }
+
     private suspend fun handleStream(out: BufferedOutputStream, rawId: String) {
         val songMid = rawId.substringBefore('?').trim()
         if (songMid.isEmpty()) { send(out, 400, "text/plain", "missing song id"); return }
@@ -292,7 +303,7 @@ class InAppWebServer @Inject constructor(
             return
         }
         if (cached != null) streamUrlCache.remove(songMid)
-        val url = qqApi.streamUrl(songMid)
+        val url = if (songMid.startsWith("ncm_")) com.qqmusictv.data.netease.NeteaseEngine.streamUrl(songMid) else qqApi.streamUrl(songMid)
         if (url.isNullOrEmpty()) {
             // 失败不入缓存：多半是会员/版权/cookie 临时问题，缓存下来会把瞬时故障固化 8 分钟。
             val hint = if (!qqCookies.hasLogin())
@@ -307,6 +318,24 @@ class InAppWebServer @Inject constructor(
         if (streamUrlCache.size >= STREAM_URL_CACHE_MAX) streamUrlCache.clear()
         streamUrlCache[songMid] = StreamUrlEntry(url, now + STREAM_URL_TTL_MS)
         send(out, 302, "text/plain", "", "Location: $url\r\n")
+    }
+
+
+    private fun ncmLoginPage(saved: Boolean): String {
+        val ok = com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()
+        val nick = com.qqmusictv.data.netease.NeteaseEngine.storedNickname()
+        val st = when {
+            saved && ok -> "<p style=\"color:#1a7f4b\">已保存，网易云账号 $nick 登录成功</p>"
+            saved -> "<p style=\"color:#b25000\">校验未通过，请确认粘贴的 Cookie 包含有效 MUSIC_U</p>"
+            ok -> "<p style=\"color:#1a7f4b\">当前已登录：$nick</p>"
+            else -> "<p style=\"color:#6e6e73\">未登录网易云音乐</p>"
+        }
+        return "<!doctype html><html lang=\"zh\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Melo 网易云登录</title></head>" +
+            "<body style=\"font-family:-apple-system,sans-serif;background:#111;color:#fff;padding:24px\"><div style=\"max-width:520px;margin:0 auto;background:#1c1e26;border-radius:16px;padding:20px\">" +
+            "<h2>Melo · 网易云音乐登录</h2>$st<form method=\"post\" action=\"/set-ncm-cookie\">" +
+            "<textarea name=\"cookie\" style=\"width:100%;height:140px;background:#0d0e12;color:#fff;border:1px solid #333;border-radius:10px;padding:10px\" placeholder=\"粘贴含 MUSIC_U 的完整 Cookie...\"></textarea>" +
+            "<button type=\"submit\" style=\"margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:#fa2d48;color:#fff;font-size:15px;font-weight:600\">保存并登录</button></form>" +
+            "<form method=\"post\" action=\"/clear-ncm-cookie\"><button type=\"submit\" style=\"margin-top:8px;width:100%;padding:10px;border:0;border-radius:10px;background:#2b2e3a;color:#ccc\">退出登录</button></form></div></body></html>"
     }
 
     private fun qqLoginPage(saved: Boolean): String {
@@ -474,7 +503,7 @@ $state
         val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val crash = com.qqmusictv.util.CrashReporter.lastCrash(context)
         return buildString {
-            appendLine("===== QQ音乐 — bug report =====")
+            appendLine("===== Melo — bug report =====")
             appendLine("Generated: $ts")
             appendLine("App: v${com.qqmusictv.BuildConfig.VERSION_NAME} (${com.qqmusictv.BuildConfig.VERSION_CODE})")
             appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")

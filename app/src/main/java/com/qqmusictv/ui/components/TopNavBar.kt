@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -112,10 +113,9 @@ fun TopNavBar(
             pillX.snapTo(rect.left); pillY.snapTo(rect.top)
             pillWidth.snapTo(rect.width); pillHeight.snapTo(rect.height); pillReady = true
         } else coroutineScope {
-            val duration = com.qqmusictv.ui.navigation.TabMotion.selectionDuration(previousTab, selected)
-            val motion = tween<Float>(duration, easing = com.qqmusictv.ui.navigation.TabMotion.pillEasing)
-            // Size settles a touch earlier than position so the pill reads as sliding, not stretching.
-            val sizeMotion = tween<Float>((duration - 40).coerceAtLeast(80),
+            val duration = com.qqmusictv.ui.navigation.TabMotion.selectionDuration(previousTab, selected).coerceAtLeast(240)
+            val motion = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+            val sizeMotion = tween<Float>((duration - 30).coerceAtLeast(160),
                 easing = com.qqmusictv.ui.navigation.TabMotion.pillEasing)
             launch { pillX.animateTo(rect.left, motion) }; launch { pillY.animateTo(rect.top, motion) }
             launch { pillWidth.animateTo(rect.width, sizeMotion) }; launch { pillHeight.animateTo(rect.height, sizeMotion) }
@@ -138,9 +138,19 @@ fun TopNavBar(
     // while the complete header still occupies 70dp and never pushes the page down.
     Box(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 18.dp, bottom = 2.dp),
         contentAlignment = Alignment.Center) {
+        val glassCapsuleBg = Brush.verticalGradient(
+            listOf(
+                com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xE03A3D48), Color(0xD8262A36)),
+                com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xEA2B2D36), Color(0xE8161922))
+            )
+        )
+        val glassCapsuleRim = Brush.verticalGradient(
+            listOf(Color(0x4DFFFFFF), Color(0x14FFFFFF))
+        )
         Box(Modifier.testTag("topNavCapsule")
-            .background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF44444A), Color(0xFF2C2C31)), shape)
-            .border(0.75.dp, com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0x1AFFFFFF), Color(0xFF3A3A40)), shape)
+            .clip(shape)
+            .background(glassCapsuleBg, shape)
+            .border(1.dp, glassCapsuleRim, shape)
             .onGloballyPositioned { capsuleOrigin = it.positionInWindow() }) {
             // A single white pill represents both keyboard focus and selection.
             Canvas(Modifier.matchParentSize()) {

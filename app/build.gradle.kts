@@ -42,8 +42,8 @@ android {
         ndk { abiFilters += listOf("armeabi-v7a") }
         minSdk = 23
         targetSdk = 35
-        versionCode = (findProperty("MELO_VERSION_CODE") as String?)?.toIntOrNull() ?: 2
-        versionName = (findProperty("MELO_VERSION_NAME") as String?) ?: "2.0.0"
+        versionCode = (findProperty("MELO_VERSION_CODE") as String?)?.toIntOrNull() ?: 11
+        versionName = (findProperty("MELO_VERSION_NAME") as String?) ?: "0.2.0"
         buildConfigField("String", "UPDATE_BASE_URL", "\"https://raw.githubusercontent.com/Poixtig/Melo/main\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Set your proxy server IP here
@@ -166,6 +166,7 @@ dependencies {
 
     // Images
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     // Palette (artwork → accent color)
     implementation("androidx.palette:palette-ktx:1.0.0")

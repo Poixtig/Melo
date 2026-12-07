@@ -144,7 +144,7 @@ data class PlayerState(
     val screensaverTimeoutMin: Int        = 10,
     /** What's drawn behind the Now Playing card. */
     val nowPlayingBackground: NowPlayingBackground = NowPlayingBackground.DYNAMIC,
-    val fluidQuality: FluidQuality = FluidQuality.STANDARD,
+    val fluidQuality: FluidQuality = FluidQuality.POWER_SAVE,
     /**
      * When true, the beat blobs keep running once the screensaver kicks in. Off by default: the
      * screensaver drops to plain black so the extra motion doesn't linger overnight.

@@ -56,6 +56,7 @@ class QQMusicTvApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        com.qqmusictv.data.netease.NeteaseEngine.init(this)
         // 尽早启用 CookieManager，避免首次 getInstance() 异步加载磁盘 cookie 时
         // 和 setAcceptCookie 竞争导致登录 cookie 读不到。
         runCatching {

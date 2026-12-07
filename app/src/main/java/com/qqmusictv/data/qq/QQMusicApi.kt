@@ -79,7 +79,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
 
     // ── Catalog ───────────────────────────────────────────────────────────
     suspend fun albumDetail(albumMid: String): QQAlbumDetail = withContext(Dispatchers.IO) {
-        val url = "$C_Y_QQ/v8/fcg-bin/fcg_v8_album_info_cp.fcg?albummid=${enc(albumMid)}&format=json&g_tk=${'$'}{dynamicGtk()}"
+        val url = "$C_Y_QQ/v8/fcg-bin/fcg_v8_album_info_cp.fcg?albummid=${enc(albumMid)}&format=json&g_tk=${dynamicGtk()}"
         val data = runCatching { getJson(url) }.getOrNull()?.optJSONObject("data")
         val songs = data?.optJSONArray("list").orEmpty().mapObjects(::parseSongFromLegacy)
         QQAlbumDetail(
@@ -99,7 +99,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
     }
 
     suspend fun singerDetail(singerMid: String): QQArtistDetail = withContext(Dispatchers.IO) {
-        val url = "$C_Y_QQ/v8/fcg-bin/fcg_v8_singer_detail_cp.fcg?singermid=${enc(singerMid)}&format=json&g_tk=${'$'}{dynamicGtk()}"
+        val url = "$C_Y_QQ/v8/fcg-bin/fcg_v8_singer_detail_cp.fcg?singermid=${enc(singerMid)}&format=json&g_tk=${dynamicGtk()}"
         val json = runCatching { getJson(url) }.getOrNull()
         val info = json?.optJSONObject("getSingerInfo")
         QQArtistDetail(
@@ -151,7 +151,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
     suspend fun singerSongs(singerMid: String, singerName: String, limit: Int = 50): List<QQSong> =
         withContext(Dispatchers.IO) {
             val url = "$C_Y_QQ/v8/fcg-bin/fcg_v8_singer_detail_cp.fcg" +
-                "?singermid=${enc(singerMid)}&format=json&g_tk=${'$'}{dynamicGtk()}"
+                "?singermid=${enc(singerMid)}&format=json&g_tk=${dynamicGtk()}"
             val hot = runCatching { getJson(url) }.getOrNull()
                 ?.optJSONArray("getSongInfo")
                 .orEmpty()
@@ -188,7 +188,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
         if (musicu != null && musicu.songs.isNotEmpty()) return@withContext musicu
 
         val url = "$C_Y_QQ/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg" +
-            "?type=1&json=1&utf8=1&onlysong=0&disstid=${enc(disstid)}&format=json&g_tk=${'$'}{dynamicGtk()}"
+            "?type=1&json=1&utf8=1&onlysong=0&disstid=${enc(disstid)}&format=json&g_tk=${dynamicGtk()}"
         val cd = runCatching { getJson(url) }.getOrNull()?.optJSONArray("cdlist")?.optJSONObject(0)
         val songs = cd?.optJSONArray("songlist").orEmpty().mapObjects(::parseSongFromLegacy)
         QQPlaylistDetail(
@@ -260,7 +260,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
     suspend fun recommendPlaylists(limit: Int = 20, categoryId: String = "10000000"): List<QQPlaylist> =
         withContext(Dispatchers.IO) {
         val url = "$C_Y_QQ/splcloud/fcgi-bin/fcg_get_diss_by_tag.fcg" +
-            "?categoryId=${enc(categoryId)}&sortId=5&sin=0&ein=${limit.coerceIn(1, 50)}&format=json&g_tk=${'$'}{dynamicGtk()}"
+            "?categoryId=${enc(categoryId)}&sortId=5&sin=0&ein=${limit.coerceIn(1, 50)}&format=json&g_tk=${dynamicGtk()}"
         val json = runCatching { getJson(url) }.getOrNull()
         json?.optJSONObject("data")
             ?.optJSONArray("list")
@@ -279,7 +279,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
 
     suspend fun chart(topid: String, limit: Int = 30): QQChart = withContext(Dispatchers.IO) {
         val url = "$C_Y_QQ/v8/fcg-bin/fcg_v8_toplist_cp.fcg" +
-            "?topid=${enc(topid)}&page=detail&type=top&format=json&g_tk=${'$'}{dynamicGtk()}&tpl=3&date=&song_begin=0&song_num=$limit"
+            "?topid=${enc(topid)}&page=detail&type=top&format=json&g_tk=${dynamicGtk()}&tpl=3&date=&song_begin=0&song_num=$limit"
         val json = runCatching { getJson(url) }.getOrNull()
         val topinfo = json?.optJSONObject("topinfo")
         val name = topinfo?.optString("ListName")?.takeIf { it.isNotEmpty() }
@@ -365,7 +365,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
     suspend fun userPlaylists(uin: String, limit: Int = 100): List<QQPlaylist> = withContext(Dispatchers.IO) {
         if (uin.isEmpty()) return@withContext emptyList()
         val url = "$C_Y_QQ/rsc/fcgi-bin/fcg_user_created_diss" +
-            "?hostuin=${enc(uin)}&sin=0&size=$limit&format=json&g_tk=${'$'}{dynamicGtk()}"
+            "?hostuin=${enc(uin)}&sin=0&size=$limit&format=json&g_tk=${dynamicGtk()}"
         val json = runCatching { getJson(url) }.getOrNull()
         json?.optJSONObject("data")
             ?.optJSONArray("disslist")
@@ -385,7 +385,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
     suspend fun favoriteSongs(uin: String, limit: Int = 100): List<QQSong> = withContext(Dispatchers.IO) {
         if (uin.isEmpty()) return@withContext emptyList()
         val url = "$C_Y_QQ/fav/fcgi-bin/fcg_get_profile_order_asset.fcg" +
-            "?ct=20&cid=205360956&userid=${enc(uin)}&reqtype=3&sin=0&size=$limit&format=json&g_tk=${'$'}{dynamicGtk()}"
+            "?ct=20&cid=205360956&userid=${enc(uin)}&reqtype=3&sin=0&size=$limit&format=json&g_tk=${dynamicGtk()}"
         val json = runCatching { getJson(url) }.getOrNull()
         json?.optJSONObject("data")
             ?.optJSONArray("songlist")
@@ -393,13 +393,25 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
             .mapObjects(::parseSongFromLegacy)
     }
 
+    private fun dynamicGtk(): Long {
+        val raw = runCatching { cookies.cookie() }.getOrDefault("")
+        val token = listOf("qm_keyst", "qqmusic_key", "p_skey", "skey").firstNotNullOfOrNull { k ->
+            raw.split(";").map { it.trim() }.firstOrNull { it.startsWith("$k=") }?.substringAfter("=")?.takeIf { it.isNotEmpty() }
+        }.orEmpty()
+        var hash = 5381L
+        for (ch in token) hash += (hash shl 5) + ch.code.toLong()
+        return hash and 0x7fffffffL
+    }
+
     // ── Lyrics ────────────────────────────────────────────────────────────
-    suspend fun lyric(songMid: String): String? = withContext(Dispatchers.IO) {
+    suspend fun lyric(songMid: String): Pair<String, String?>? = withContext(Dispatchers.IO) {
         val url = "$C_Y_QQ/lyric/fcgi-bin/fcg_query_lyric_new.fcg" +
-            "?songmid=${enc(songMid)}&format=json&nobase64=1&g_tk=${'$'}{dynamicGtk()}&loginUin=0&hostUin=0" +
+            "?songmid=${enc(songMid)}&format=json&nobase64=1&g_tk=${dynamicGtk()}&loginUin=0&hostUin=0" +
             "&inCharset=utf8&outCharset=utf-8&platform=yqq.json&needNewCode=0"
         val json = runCatching { getJson(url) }.getOrNull() ?: return@withContext null
-        json.optString("lyric")?.takeIf { it.isNotBlank() }
+        val main = json.optString("lyric")?.takeIf { it.isNotBlank() } ?: return@withContext null
+        val trans = json.optString("trans")?.takeIf { it.isNotBlank() }
+        main to trans
     }
 
     // ── Stream ────────────────────────────────────────────────────────────
@@ -417,7 +429,17 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
         val dot = fallback.name.lastIndexOf('.')
         val fileMid = if (dot > 9) fallback.name.substring(4, dot) else ""
         if (fileMid.isNotEmpty()) {
-            for ((prefix, ext) in listOf("F000" to "flac", "M800" to "mp3", "M500" to "mp3")) {
+            val chain = when (com.qqmusictv.data.netease.NeteaseEngine.audioQuality()) {
+                com.qqmusictv.data.netease.MeloAudioQuality.MASTER ->
+                    listOf("RS01" to "flac", "Q000" to "flac", "AI00" to "flac", "F000" to "flac", "M800" to "mp3", "M500" to "mp3")
+                com.qqmusictv.data.netease.MeloAudioQuality.LOSSLESS ->
+                    listOf("F000" to "flac", "M800" to "mp3", "M500" to "mp3")
+                com.qqmusictv.data.netease.MeloAudioQuality.HIGH ->
+                    listOf("M800" to "mp3", "M500" to "mp3")
+                com.qqmusictv.data.netease.MeloAudioQuality.STANDARD ->
+                    listOf("M500" to "mp3")
+            }
+            for ((prefix, ext) in chain) {
                 vkey(songMid, "$prefix$fileMid.$ext")?.let { return@withContext it.url }
             }
         }

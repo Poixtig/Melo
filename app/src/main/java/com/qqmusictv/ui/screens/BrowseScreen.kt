@@ -283,14 +283,16 @@ fun BrowseScreen(
         // 为每个 shelf 预先创建 first/last requester —— 用 2D 数组避免 remember 在 LazyColumn item scope 里的 key 冲突
         val shelfFirstReqs = remember(allShelfCount) { Array(allShelfCount) { FocusRequester() } }
         val shelfLastReqs  = remember(allShelfCount) { Array(allShelfCount) { FocusRequester() } }
-        fun boundaryFor(shelfIndex: Int) = ShelfBoundary(
-            firstReq = shelfFirstReqs[shelfIndex],
-            lastReq  = shelfLastReqs[shelfIndex],
-            prevLastReq = shelfIndex.takeIf { it > 0 }?.let { shelfLastReqs[it - 1] },
-            nextFirstReq = shelfIndex.takeIf { it + 1 < allShelfCount }?.let { shelfFirstReqs[it + 1] },
-        )
-        // 当前 shelf 在全局的 index（从 0 开始）
-        var globalShelfIdx = 0
+        fun boundaryFor(rawIndex: Int): ShelfBoundary {
+            if (allShelfCount <= 0) return ShelfBoundary(FocusRequester(), FocusRequester(), null, null)
+            val shelfIndex = rawIndex.coerceIn(0, allShelfCount - 1)
+            return ShelfBoundary(
+                firstReq = shelfFirstReqs[shelfIndex],
+                lastReq  = shelfLastReqs[shelfIndex],
+                prevLastReq = shelfIndex.takeIf { it > 0 }?.let { shelfLastReqs[it - 1] },
+                nextFirstReq = shelfIndex.takeIf { it + 1 < allShelfCount }?.let { shelfFirstReqs[it + 1] },
+            )
+        }
 
         LazyColumn(
             state = listState,
@@ -300,15 +302,15 @@ fun BrowseScreen(
         ) {
             // 1. 个性化推荐（猜你喜欢、每日30首）最前
             itemsIndexed(personalizedShelves, key = { _, item -> "personal:${item.title}" }) { index, shelf ->
-                val boundary = boundaryFor(globalShelfIdx++)
+                val boundary = boundaryFor(index)
                 val isTop = boundary.prevLastReq == null
                 Box(Modifier.returnToTabOnUp(if (isTop) onReturnToTab else null)) {
                     BrowseVideoRow(com.qqmusictv.i18n.AppLanguage.heading(shelf.title), shelf.videos, playerVm, boundary)
                 }
             }
             // 2. Home 推荐（华语流行 / 欧美热歌）
-            itemsIndexed(filteredSections, key = { _, section -> "home:${section.title}" }) { _, section ->
-                val boundary = boundaryFor(globalShelfIdx++)
+            itemsIndexed(filteredSections, key = { _, section -> "home:${section.title}" }) { index, section ->
+                val boundary = boundaryFor(personalizedShelves.size + index)
                 val isTop = boundary.prevLastReq == null
                 Box(Modifier.returnToTabOnUp(if (isTop) onReturnToTab else null)) {
                     HomeSectionRow(
@@ -323,8 +325,8 @@ fun BrowseScreen(
                 }
             }
             // 3. Browse shelves（排行榜、流派、推荐歌单）
-            itemsIndexed(orderedShelves, key = { _, item -> "browse:${item.title}" }) { _, shelf ->
-                val boundary = boundaryFor(globalShelfIdx++)
+            itemsIndexed(orderedShelves, key = { _, item -> "browse:${item.title}" }) { index, shelf ->
+                val boundary = boundaryFor(personalizedShelves.size + filteredSections.size + index)
                 val isTop = boundary.prevLastReq == null
                 Box(Modifier.returnToTabOnUp(if (isTop) onReturnToTab else null)) {
                     when {
