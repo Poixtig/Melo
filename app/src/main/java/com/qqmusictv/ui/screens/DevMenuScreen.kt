@@ -360,6 +360,7 @@ fun DevMenuScreen(
     if (showQQWebLogin) QQWebLoginDialog(onClose = { showQQWebLogin = false })
 
     if (showNeteaseQr) com.qqmusictv.ui.components.NeteaseQrLoginDialog(
+        lanUrl = state.webServerUrl,
         onSuccess = { acc ->
             showNeteaseQr = false; ncmLoggedIn = acc.loggedIn; ncmNick = acc.nickname
             if (activeSource != com.qqmusictv.data.netease.MeloSourceMode.NETEASE) {

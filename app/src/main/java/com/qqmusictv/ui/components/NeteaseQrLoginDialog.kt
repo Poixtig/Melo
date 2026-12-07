@@ -1,6 +1,7 @@
 package com.qqmusictv.ui.components
 
-import androidx.compose.foundation.Canvas
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,20 +27,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import com.qqmusictv.data.netease.NcmAccount
 import com.qqmusictv.data.netease.NeteaseEngine
-import com.qqmusictv.util.QrCode
 import kotlinx.coroutines.delay
 
 @Composable
 fun NeteaseQrLoginDialog(
+    lanUrl: String = "",
     onSuccess: (NcmAccount) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -53,18 +56,18 @@ fun NeteaseQrLoginDialog(
         qrUrl = ""
         val sess = NeteaseEngine.createQr()
         if (sess == null) {
-            status = "二维码生成失败，请点击刷新重试"
+            status = "二维码生成失败，请点击刷新或用手机打开下方局域网地址粘贴 Cookie"
             return@LaunchedEffect
         }
         qrUrl = sess.qrUrl
         remainSec = 180
-        status = "请使用【网易云音乐 App】扫码登录（剩余 ${remainSec}s）"
+        status = "请使用【网易云音乐 App】扫一扫登录（剩余 ${remainSec}s）"
         while (remainSec > 0) {
             delay(2000L)
             remainSec = (remainSec - 2).coerceAtLeast(0)
             val poll = NeteaseEngine.pollQr(sess.key)
             when (poll.code) {
-                801 -> status = "请使用【网易云音乐 App】扫码登录（剩余 ${remainSec}s）"
+                801 -> status = "请使用【网易云音乐 App】扫一扫登录（剩余 ${remainSec}s）"
                 802 -> status = if (poll.nickname.isNotBlank()) "已扫码（${poll.nickname}），请在手机确认登录" else "已扫码，请在手机确认登录"
                 803 -> {
                     status = "授权成功，正在校验真实账号…"
@@ -73,7 +76,7 @@ fun NeteaseQrLoginDialog(
                         onSuccess(acc)
                         return@LaunchedEffect
                     } else {
-                        status = "未检测到有效 MUSIC_U 或为游客态，请刷新重试"
+                        status = "未检测到有效 MUSIC_U，请刷新重试或改用手机局域网导入"
                         return@LaunchedEffect
                     }
                 }
@@ -87,40 +90,37 @@ fun NeteaseQrLoginDialog(
     Dialog(onDismissRequest = onDismiss) {
         Row(
             modifier = Modifier
-                .width(620.dp)
+                .width(660.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFF1A1C24))
                 .padding(28.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            val matrix = remember(qrUrl) {
-                if (qrUrl.isNotBlank()) runCatching { QrCode.encode(qrUrl) }.getOrNull() else null
+            val bmp = remember(qrUrl) {
+                if (qrUrl.isNotBlank()) runCatching {
+                    val px = 380
+                    val matrix = QRCodeWriter().encode(qrUrl, BarcodeFormat.QR_CODE, px, px, mapOf(EncodeHintType.MARGIN to 1))
+                    val pixels = IntArray(px * px)
+                    for (y in 0 until px) for (x in 0 until px) pixels[y * px + x] = if (matrix.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+                    Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).apply { setPixels(pixels, 0, px, 0, 0, px, px) }
+                }.getOrNull() else null
             }
             Box(
-                modifier = Modifier.size(210.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp),
+                modifier = Modifier.size(220.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (matrix != null && matrix.isNotEmpty()) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val n = matrix.size
-                        val cell = size.width / n
-                        for (y in 0 until n) {
-                            for (x in 0 until n) {
-                                if (matrix[y][x]) {
-                                    drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    Text("加载中…", color = Color.Black, fontSize = 13.sp)
-                }
+                if (bmp != null) Image(bitmap = bmp.asImageBitmap(), contentDescription = "NetEase QR", modifier = Modifier.fillMaxSize())
+                else Text("生成中…", color = Color.Black, fontSize = 13.sp)
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("网易云音乐 · 扫码登录", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
                 Text(status, color = Color(0xFFD0D4E0), fontSize = 14.sp, lineHeight = 20.sp)
+                if (lanUrl.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("备用方式：手机浏览器打开 ${lanUrl.trimEnd('/')}/ncm 粘贴 Cookie", color = Color(0xFF9AA3B5), fontSize = 12.sp)
+                }
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { reloadNonce++ }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFA2D48))) {

@@ -7,9 +7,9 @@ import com.qqmusictv.R
 enum class FluidQuality(private val labelId: Int, val maxEdge: Int, val fps: Int) {
     OFF(R.string.msg_004, 0, 0),
     STATIC(R.string.msg_005, 0, 0),
-    POWER_SAVE(R.string.msg_006, 480, 24),
-    STANDARD(R.string.msg_007, 640, 30),
-    HIGH_QUALITY(R.string.fluid_quality_high, 960, 60);
+    POWER_SAVE(R.string.msg_006, 400, 20),
+    STANDARD(R.string.msg_007, 480, 24),
+    HIGH_QUALITY(R.string.fluid_quality_high, 720, 30);
     val label: String get() = tr(labelId)
 
 

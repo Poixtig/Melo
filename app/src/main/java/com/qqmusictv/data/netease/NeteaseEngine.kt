@@ -174,18 +174,30 @@ object NeteaseEngine {
     suspend fun home(): List<Pair<String, List<AlbumDto>>> = withContext(Dispatchers.IO) {
         refreshTokenIfNeeded()
         val sections = ArrayList<Pair<String, List<AlbumDto>>>()
+        val seenIds = HashSet<String>()
         if (isLoggedIn()) {
             val mine = userPlaylists().map { pl ->
                 AlbumDto(id = pl.id, title = pl.name, artistName = pl.curatorName ?: "网易云", artworkUrl = pl.artworkUrl, artworkBgColor = null, releaseDate = null, editorialNotes = pl.description)
-            }
+            }.filter { seenIds.add(it.id) }
             if (mine.isNotEmpty()) sections.add("我的网易云歌单" to mine)
         }
-        val rec = personalizedPlaylists(20); if (rec.isNotEmpty()) sections.add("网易云推荐歌单" to rec)
-        val charts = toplistPlaylists(); if (charts.isNotEmpty()) sections.add("网易云排行榜" to charts)
+        val recAll = personalizedPlaylists(30).filter { seenIds.add(it.id) }
+        if (recAll.isNotEmpty()) sections.add("网易云精选推荐" to recAll.take(15))
+        if (recAll.size > 15) sections.add("猜你喜欢歌单" to recAll.drop(15))
+
         sections
     }
 
-    suspend fun browse(): List<HomeSection> = home().map { (t, list) -> HomeSection(t, list) }
+    suspend fun browse(): List<HomeSection> = withContext(Dispatchers.IO) {
+        val seenIds = HashSet<String>()
+        val out = ArrayList<HomeSection>()
+        val charts = toplistPlaylists().filter { seenIds.add(it.id) }
+        if (charts.isNotEmpty()) out.add(HomeSection("网易云排行榜", charts))
+        val rec = personalizedPlaylists(30).filter { seenIds.add(it.id) }
+        if (rec.isNotEmpty()) out.add(HomeSection("推荐歌单", rec.take(15)))
+        if (rec.size > 15) out.add(HomeSection("更多精选", rec.drop(15)))
+        out
+    }
 
     suspend fun userPlaylists(): List<PlaylistDto> = withContext(Dispatchers.IO) {
         val uid = storedUid(); if (uid.isBlank()) return@withContext emptyList()
