@@ -176,7 +176,7 @@ object NeteaseEngine {
         val sections = ArrayList<Pair<String, List<AlbumDto>>>()
         if (isLoggedIn()) {
             val mine = userPlaylists().map { pl ->
-                AlbumDto(pl.id, pl.name, pl.curatorName ?: "网易云", pl.artworkUrl, null, null, editorialNotes = pl.description)
+                AlbumDto(id = pl.id, title = pl.name, artistName = pl.curatorName ?: "网易云", artworkUrl = pl.artworkUrl, artworkBgColor = null, releaseDate = null, editorialNotes = pl.description)
             }
             if (mine.isNotEmpty()) sections.add("我的网易云歌单" to mine)
         }
@@ -211,8 +211,7 @@ object NeteaseEngine {
                 val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("result") ?: return@use emptyList()
                 (0 until arr.length()).mapNotNull { i ->
                     val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                    AlbumDto("pl.ncm_${o.optLong("id")}", o.optString("name"), "网易云推荐",
-                        o.optString("picUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, null, null)
+                    AlbumDto(id = "pl.ncm_${o.optLong("id")}", title = o.optString("name"), artistName = "网易云推荐", artworkUrl = o.optString("picUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, artworkBgColor = null, releaseDate = null)
                 }
             }
         }.getOrDefault(emptyList())
@@ -224,8 +223,7 @@ object NeteaseEngine {
                 val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("list") ?: return@use emptyList()
                 (0 until minOf(arr.length(), 12)).mapNotNull { i ->
                     val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                    AlbumDto("pl.ncm_${o.optLong("id")}", o.optString("name"), o.optString("updateFrequency").ifBlank { "网易云榜单" },
-                        o.optString("coverImgUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, null, null)
+                    AlbumDto(id = "pl.ncm_${o.optLong("id")}", title = o.optString("name"), artistName = o.optString("updateFrequency").ifBlank { "网易云榜单" }, artworkUrl = o.optString("coverImgUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, artworkBgColor = null, releaseDate = null)
                 }
             }
         }.getOrDefault(emptyList())

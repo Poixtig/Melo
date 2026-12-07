@@ -1,6 +1,6 @@
 package com.qqmusictv.ui.components
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,8 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,15 +94,28 @@ fun NeteaseQrLoginDialog(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            val bmp = remember(qrUrl) {
-                if (qrUrl.isNotBlank()) runCatching { QrCode.encode(qrUrl, 360) }.getOrNull() else null
+            val matrix = remember(qrUrl) {
+                if (qrUrl.isNotBlank()) runCatching { QrCode.encode(qrUrl) }.getOrNull() else null
             }
             Box(
-                modifier = Modifier.size(210.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp),
+                modifier = Modifier.size(210.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (bmp != null) Image(bitmap = bmp.asImageBitmap(), contentDescription = "NetEase QR", modifier = Modifier.fillMaxSize())
-                else Text("加载中…", color = Color.Black, fontSize = 13.sp)
+                if (matrix != null && matrix.isNotEmpty()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val n = matrix.size
+                        val cell = size.width / n
+                        for (y in 0 until n) {
+                            for (x in 0 until n) {
+                                if (matrix[y][x]) {
+                                    drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text("加载中…", color = Color.Black, fontSize = 13.sp)
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("网易云音乐 · 扫码登录", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
