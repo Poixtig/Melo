@@ -205,7 +205,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
     }
 
     private fun playlistDetailFromMusicu(disstid: String): QQPlaylistDetail? {
-        val allSongs = ArrayList<com.qqmusictv.data.model.Song>()
+        val allSongs = ArrayList<QQSong>()
         val seenIds = HashSet<String>()
         var dir: JSONObject? = null
         var totalNum = -1
@@ -238,7 +238,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
             val batch = data.optJSONArray("songlist").orEmpty().mapObjects(::parseSong)
             if (batch.isEmpty()) break
             for (s in batch) {
-                if (seenIds.add(s.id)) allSongs.add(s)
+                if (seenIds.add(s.mid)) allSongs.add(s)
             }
             begin += batch.size
             if (batch.size < pageSize || (totalNum > 0 && begin >= totalNum)) break
