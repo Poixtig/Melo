@@ -1,9 +1,9 @@
 {
-  "tag": "v1.0.0",
-  "version": "1.0.0",
-  "versionName": "1.0.0",
-  "versionCode": 1,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v1.0.0/Melo-TV-v1.0.0-armeabi-v7a-release.apk",
-  "notes": "Melo TV v1.0.0 首版发布（多音源大屏音乐与高清 MV 客户端）：\n1. 多音源双主力架构：原生接入 QQ 音乐（动态 DJB2 g_tk、兼容 QQ/微信 Cookie、自建+收藏歌单、全量循环分页突破 100 首截断）与网易云音乐（800–803 严谨扫码状态机 + MUSIC_U 强校验 + 24h 自动续期 + trackIds 全量分页），并预留 Apple Music 局域网令牌扩展；\n2. 音质分级与试听识别：支持 臻品/杜比/Hi-Res → SQ 无损 FLAC → HQ 320k → 标准 4 档音质，精准识别网易云 45 秒试听（freeTrialInfo）并支持跨音源同名补救；\n3. 高清 MV 专区与一键看 MV：支持 QQ 音乐与网易云高清 MV 列表与全屏硬解播放（4K / HDR10 / 杜比视界 / 杜比音轨直出）；\n4. Apple Music 级极简美学：保留 60fps 轻量化流动极光背景（32×32 取色 + 单次 GPU 多光球径向渐变，零实时模糊）、双栏歌单页、大字双语滚动歌词与歌词选句跳转、无操作 6 秒沉浸态；\n5. 工程护城河：Android Keystore AES-256-GCM 加密凭证存储、多镜像竞速自动更新、脱敏运行诊断日志与局域网导出、严格 onPause/onStop 禁止后台出声及 CI 自动单元测试门禁。",
-  "releaseNotes": "Melo TV v1.0.0 首版发布（多音源大屏音乐与高清 MV 客户端）：\n1. 多音源双主力架构：原生接入 QQ 音乐（动态 DJB2 g_tk、兼容 QQ/微信 Cookie、自建+收藏歌单、全量循环分页突破 100 首截断）与网易云音乐（800–803 严谨扫码状态机 + MUSIC_U 强校验 + 24h 自动续期 + trackIds 全量分页），并预留 Apple Music 局域网令牌扩展；\n2. 音质分级与试听识别：支持 臻品/杜比/Hi-Res → SQ 无损 FLAC → HQ 320k → 标准 4 档音质，精准识别网易云 45 秒试听（freeTrialInfo）并支持跨音源同名补救；\n3. 高清 MV 专区与一键看 MV：支持 QQ 音乐与网易云高清 MV 列表与全屏硬解播放（4K / HDR10 / 杜比视界 / 杜比音轨直出）；\n4. Apple Music 级极简美学：保留 60fps 轻量化流动极光背景（32×32 取色 + 单次 GPU 多光球径向渐变，零实时模糊）、双栏歌单页、大字双语滚动歌词与歌词选句跳转、无操作 6 秒沉浸态；\n5. 工程护城河：Android Keystore AES-256-GCM 加密凭证存储、多镜像竞速自动更新、脱敏运行诊断日志与局域网导出、严格 onPause/onStop 禁止后台出声及 CI 自动单元测试门禁。"
+  "tag": "v2.0.0",
+  "version": "2.0.0",
+  "versionName": "2.0.0",
+  "versionCode": 2,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v2.0.0/Melo-v2.0.0-armeabi-v7a-release.apk",
+  "notes": "Melo v2.0.0 基于 XTune 完整内核重构升级：\n1. 完整继承 XTune 原版大屏美学、Apple Music 级流动极光背景、双语逐字歌词与原生 armeabi-v7a FFmpeg 硬/软解音频引擎；\n2. 默认采用暗黑 Apple Music 风格图标与配套暗黑 16:9 横版封面，并修复切换图标（暗黑/红色/白色）时横版封面同步切换；\n3. 彻底突破歌单 100 首上限（后台循环分页拉全量），修复动态 DJB2 g_tk 与 M800.mp3 音质链路；\n4. 升级多镜像（gh-proxy.org / gh-proxy.com / GitHub Raw）并发竞速自动更新检查。",
+  "releaseNotes": "Melo v2.0.0 基于 XTune 完整内核重构升级：\n1. 完整继承 XTune 原版大屏美学、Apple Music 级流动极光背景、双语逐字歌词与原生 armeabi-v7a FFmpeg 硬/软解音频引擎；\n2. 默认采用暗黑 Apple Music 风格图标与配套暗黑 16:9 横版封面，并修复切换图标（暗黑/红色/白色）时横版封面同步切换；\n3. 彻底突破歌单 100 首上限（后台循环分页拉全量），修复动态 DJB2 g_tk 与 M800.mp3 音质链路；\n4. 升级多镜像（gh-proxy.org / gh-proxy.com / GitHub Raw）并发竞速自动更新检查。"
 }

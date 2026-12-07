@@ -1,45 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:name=".MeloApp"
+        android:name=".QQMusicTvApp"
         android:allowBackup="false"
-        android:banner="@drawable/melo_tv_banner"
-        android:icon="@drawable/melo_app_icon"
-        android:label="@string/app_name"
-        android:networkSecurityConfig="@xml/network_security_config"
-        android:supportsRtl="true"
-        android:theme="@style/Theme.MeloTV"
+        android:label="Melo"
+        android:icon="@mipmap/ic_launcher_dark"
+        android:banner="@drawable/banner_dark"
+        android:theme="@style/Theme.QQMusicTv"
         android:usesCleartextTraffic="true">
+
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates" android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_file_paths" />
+        </provider>
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:theme="@style/Theme.QQMusicTv.Launch"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:screenOrientation="landscape">
+            android:banner="@drawable/banner_dark"
+            android:screenOrientation="fullUser"
+            android:resizeableActivity="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:launchMode="singleTask">
+        </activity>
+
+        <activity-alias android:name=".DarkLauncher" android:targetActivity=".MainActivity"
+            android:enabled="true" android:exported="true" android:label="Melo"
+            android:icon="@mipmap/ic_launcher_dark" android:banner="@drawable/banner_dark">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
+        <activity-alias android:name=".RedLauncher" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:label="Melo"
+            android:icon="@mipmap/ic_launcher" android:banner="@drawable/banner">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias android:name=".WhiteLauncher" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:label="Melo"
+            android:icon="@mipmap/ic_launcher_white" android:banner="@drawable/banner_white">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+
+
+
+
+
+        <!-- 轻量前台服务：播放音频期间保活进程，让 LMKD 不会在后台 3 分钟左右杀掉 app。
+             播放器本体仍在 PlayerViewModel，这个 Service 只负责 startForeground()。 -->
+        <service android:name=".media.MediaPlaybackService"
+                 android:enabled="true"
+                 android:exported="false"
+                 android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

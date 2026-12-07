@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Melo"
+rootProject.name = "QQMusicTV"
 include(":app")
