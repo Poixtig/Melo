@@ -87,6 +87,7 @@ class QQMusicDataSource @Inject constructor(
 
     // ── Catalog ───────────────────────────────────────────────────────────
     suspend fun search(term: String, limit: Int = 20): Result<SearchResponse> = runCatching {
+        if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.search(term, limit)
         val r = api.search(term, limit)
         SearchResponse(
             songs = r.songs.map(::toSongDto),
@@ -142,14 +143,28 @@ class QQMusicDataSource @Inject constructor(
 
     // ── Home / Browse ─────────────────────────────────────────────────────
     suspend fun home(hasMut: Boolean): List<Pair<String, List<AlbumDto>>> = runCatching {
-        buildList {
-            add("推荐歌单" to api.recommendPlaylists(20).map { toPlaylistAlbum(it) })
-            add("华语流行" to api.recommendPlaylists(20, "1").map { toPlaylistAlbum(it) })
-            add("欧美热歌" to api.recommendPlaylists(20, "2").map { toPlaylistAlbum(it) })
+        if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.home()
+        coroutineScope {
+            val chartsDef = async {
+                CHART_IDS.mapNotNull { (id, label) ->
+                    runCatching {
+                        val chart = api.chart(id, 30)
+                        val cover = chart.cover ?: chart.songs.firstOrNull()?.albumMid?.let { QQImages.album(it) }
+                        toChartAlbum(id, chart.name.ifEmpty { label }, cover)
+                    }.getOrNull()
+                }
+            }
+            val shelvesDef = listOf("推荐歌单" to "10000000", "华语精选" to "165", "欧美热歌" to "167", "粤语经典" to "166", "日语精选" to "169", "电子 / 轻音乐" to "24", "影视原声" to "133")
+                .map { (title, catId) -> title to async { runCatching { api.recommendPlaylists(20, catId).map { toPlaylistAlbum(it) } }.getOrDefault(emptyList()) } }
+            buildList {
+                val c = chartsDef.await(); if (c.isNotEmpty()) add("热门排行榜" to c)
+                shelvesDef.forEach { (title, def) -> val list = def.await(); if (list.isNotEmpty()) add(title to list) }
+            }
         }
     }.getOrDefault(emptyList())
 
     suspend fun browse(): List<HomeSection> = runCatching {
+        if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.browse()
         android.util.Log.d("QQBrowse", "browse() start")
         buildList {
             val charts = CHART_IDS.mapNotNull { (id, label) ->
@@ -260,6 +275,7 @@ class QQMusicDataSource @Inject constructor(
     suspend fun libraryAlbums(): Result<LibraryAlbumsResponse> = Result.success(LibraryAlbumsResponse())
 
     suspend fun libraryPlaylists(): Result<LibraryPlaylistsResponse> = runCatching {
+        if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) return@runCatching LibraryPlaylistsResponse(com.qqmusictv.data.netease.NeteaseEngine.userPlaylists())
         LibraryPlaylistsResponse(api.userPlaylists(cookies.uin()).map { toPlaylistDto(it, "p.") })
     }
 
@@ -267,6 +283,7 @@ class QQMusicDataSource @Inject constructor(
 
     suspend fun playlistTracks(id: String): Result<LibrarySongsResponse> = runCatching {
         val raw = id.removePrefix("pl.").removePrefix("p.")
+        if (raw.startsWith("ncm_")) return@runCatching LibrarySongsResponse(com.qqmusictv.data.netease.NeteaseEngine.playlistDetail(raw).second)
         val songs = when {
             raw.startsWith("chart.") -> api.chart(raw.removePrefix("chart.")).songs
             else -> api.playlistDetail(raw).songs

@@ -254,7 +254,7 @@ class InAppWebServer @Inject constructor(
                 method == "GET"  && path == "/debug.zip"   -> sendDebugZip(out)
 
                 method == "GET"  && path == "/netlogs"     -> send(out, 200, "application/json", netLogsJson())
-                method == "GET"  && path == "/report"      -> send(out, 200, "text/plain", bugReport(), "Content-Disposition: attachment; filename=\"qqmusic-tv-bugreport.txt\"\r\n")
+                method == "GET"  && path == "/report"      -> send(out, 200, "text/plain", bugReport(), "Content-Disposition: attachment; filename=\"melo-bugreport.txt\"\r\n")
                 method == "POST" && path == "/clear-crash"        -> { com.qqmusictv.util.CrashReporter.clear(context); addLog("OK", "Crash log cleared"); redirect(out, "/") }
                 method == "POST" && path == "/set-token"          -> { val saved = applyToken(parseField(body, "mut").trim()); redirect(out, if (saved) "/?token=saved" else "/?token=invalid") }
                 method == "POST" && path == "/clear-token"         -> { prefs.setMUT(""); addLog("WARN","Token cleared"); redirect(out, "/") }
@@ -282,6 +282,8 @@ class InAppWebServer @Inject constructor(
     }
 
     /** Exchanges the stored cookie for a fresh vkey URL, then lets the player follow the redirect. */
+    fun clearStreamCache() { streamUrlCache.clear() }
+
     private suspend fun handleStream(out: BufferedOutputStream, rawId: String) {
         val songMid = rawId.substringBefore('?').trim()
         if (songMid.isEmpty()) { send(out, 400, "text/plain", "missing song id"); return }
@@ -292,7 +294,7 @@ class InAppWebServer @Inject constructor(
             return
         }
         if (cached != null) streamUrlCache.remove(songMid)
-        val url = qqApi.streamUrl(songMid)
+        val url = if (songMid.startsWith("ncm_")) com.qqmusictv.data.netease.NeteaseEngine.streamUrl(songMid) else qqApi.streamUrl(songMid)
         if (url.isNullOrEmpty()) {
             // 失败不入缓存：多半是会员/版权/cookie 临时问题，缓存下来会把瞬时故障固化 8 分钟。
             val hint = if (!qqCookies.hasLogin())
@@ -474,7 +476,7 @@ $state
         val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val crash = com.qqmusictv.util.CrashReporter.lastCrash(context)
         return buildString {
-            appendLine("===== QQ音乐 — bug report =====")
+            appendLine("===== Melo — bug report =====")
             appendLine("Generated: $ts")
             appendLine("App: v${com.qqmusictv.BuildConfig.VERSION_NAME} (${com.qqmusictv.BuildConfig.VERSION_CODE})")
             appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")

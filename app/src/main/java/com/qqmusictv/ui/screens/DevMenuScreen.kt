@@ -65,6 +65,11 @@ fun DevMenuScreen(
     var confirmReset by remember { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
     var showDebugLogsQr by remember { mutableStateOf(false) }
+    var showNeteaseQr by remember { mutableStateOf(false) }
+    var activeSource by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.activeSource()) }
+    var ncmLoggedIn by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) }
+    var ncmNick by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.storedNickname()) }
+    var audioQuality by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.audioQuality()) }
     var debugLogsUrl by remember { mutableStateOf("") }
     val ctx = LocalContext.current
     val english = com.qqmusictv.i18n.AppLanguage.code == "en"
@@ -123,19 +128,37 @@ fun DevMenuScreen(
         }
 
         item {
-            SettingsSection(tx("QQ音乐账号", "QQ Music account")) {
-                ActionSettingRow(
-                    tx("QQ音乐账号", "QQ Music account"),
-                    if (qqLoggedIn) tr(R.string.msg_368) else tr(R.string.msg_361),
-                    trailing = if (qqLoggedIn) tr(R.string.msg_366) else tr(R.string.msg_367),
-                ) { showQQWebLogin = true }
+            SettingsSection(tx("音乐源与账号", "Music source & accounts")) {
+                Stepper(
+                    tx("当前音乐源", "Active music source"),
+                    tx(activeSource.labelZh, activeSource.labelEn),
+                    tx("在 QQ 音乐与网易云音乐之间自由切换，切换后自动刷新歌单与推荐", "Switch between QQ Music and NetEase Cloud Music"),
+                    onDec = {
+                        val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
+                        activeSource = next; com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
+                    },
+                    onInc = {
+                        val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
+                        activeSource = next; com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
+                    }
+                )
+                SettingDivider()
+                ActionSettingRow(tx("QQ 音乐账号", "QQ Music account"), if (qqLoggedIn) tr(R.string.msg_368) else tr(R.string.msg_361), trailing = if (qqLoggedIn) tr(R.string.msg_366) else tr(R.string.msg_367)) { showQQWebLogin = true }
                 if (qqLoggedIn) {
                     SettingDivider()
-                    ActionSettingRow(
-                        tx("退出登录", "Sign out"),
-                        tx("清除本机保存的 QQ音乐登录状态", "Remove the QQ Music sign-in saved on this TV"),
-                        danger = true,
-                    ) { confirmLogout = true }
+                    ActionSettingRow(tx("退出 QQ 音乐登录", "Sign out QQ Music"), tx("清除本机保存的 QQ 音乐登录状态", "Remove the QQ Music sign-in saved on this TV"), danger = true) { confirmLogout = true }
+                }
+                SettingDivider()
+                ActionSettingRow(
+                    tx("网易云音乐账号", "NetEase Cloud Music account"),
+                    if (ncmLoggedIn) tx("已登录：$ncmNick（点击可切换账号）", "Signed in: $ncmNick") else tx("未登录，点击使用网易云 App 大屏扫码", "Not signed in; scan QR with NetEase App"),
+                    trailing = if (ncmLoggedIn) tx("已登录", "Signed in") else tx("扫码登录", "Scan QR"),
+                ) { showNeteaseQr = true }
+                if (ncmLoggedIn) {
+                    SettingDivider()
+                    ActionSettingRow(tx("退出网易云登录", "Sign out NetEase"), tx("清除本机保存的网易云登录凭证", "Remove saved NetEase credentials"), danger = true) {
+                        com.qqmusictv.data.netease.NeteaseEngine.logout(); ncmLoggedIn = false; ncmNick = ""; onDataRefresh()
+                    }
                 }
             }
         }
@@ -158,6 +181,25 @@ fun DevMenuScreen(
         }
         item {
             SettingsSection(tr(R.string.playback_section)) {
+                val qEntries = com.qqmusictv.data.netease.MeloAudioQuality.entries
+                val qIdx = qEntries.indexOf(audioQuality).coerceAtLeast(0)
+                Stepper(
+                    tx("音质偏好", "Audio quality"),
+                    tx(audioQuality.labelZh, audioQuality.labelEn),
+                    tx("优先按所选音质取链，账号无权限时自动平滑降级（切歌立即生效）", "Preferred streaming quality with automatic fallback"),
+                    onDec = {
+                        val next = qEntries[(qIdx - 1).coerceAtLeast(0)]
+                        audioQuality = next; com.qqmusictv.data.netease.NeteaseEngine.setAudioQuality(next)
+                        (ctx.applicationContext as? com.qqmusictv.QQMusicTvApp)?.webServer?.clearStreamCache()
+                    },
+                    onInc = {
+                        val next = qEntries[(qIdx + 1).coerceAtMost(qEntries.lastIndex)]
+                        audioQuality = next; com.qqmusictv.data.netease.NeteaseEngine.setAudioQuality(next)
+                        (ctx.applicationContext as? com.qqmusictv.QQMusicTvApp)?.webServer?.clearStreamCache()
+                    },
+                    decEnabled = qIdx > 0, incEnabled = qIdx < qEntries.lastIndex
+                )
+                SettingDivider()
                 Stepper(tr(R.string.msg_187), tr(R.string.msg_188).format(com.qqmusictv.i18n.AppLanguage.locale, state.crossfadeMs / 1000f),
                     tr(R.string.msg_189), { vm.setCrossfade(com.qqmusictv.data.CrossfadePreferences.step(state.crossfadeMs, -1)) },
                     { vm.setCrossfade(com.qqmusictv.data.CrossfadePreferences.step(state.crossfadeMs, 1)) })
@@ -229,8 +271,14 @@ fun DevMenuScreen(
                     else vm.checkUpdates(manual = true)
                 }
                 SettingDivider()
-                // 官网入口暂未确定，先留空（不可选中）。
-                ActionSettingRow(tx("官网", "Official website"), "", enabled = false) {}
+                ActionSettingRow(
+                    tx("扫码导出诊断报告", "Export diagnostic report via QR"),
+                    tx("手机扫码直接下载运行日志与播放诊断报告（melo-bugreport.txt）", "Scan QR on your phone to download diagnostic report"),
+                    trailing = tx("显示二维码", "Show QR")
+                ) {
+                    debugLogsUrl = state.webServerUrl.trimEnd('/') + "/report"
+                    showDebugLogsQr = true
+                }
                 SettingDivider()
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(tx("反馈与建议", "Feedback & suggestions"), fontSize = 14.sp, fontWeight = FontWeight.Bold,
@@ -311,6 +359,17 @@ fun DevMenuScreen(
 
     if (showQQWebLogin) QQWebLoginDialog(onClose = { showQQWebLogin = false })
 
+    if (showNeteaseQr) com.qqmusictv.ui.components.NeteaseQrLoginDialog(
+        onSuccess = { acc ->
+            showNeteaseQr = false; ncmLoggedIn = acc.loggedIn; ncmNick = acc.nickname
+            if (activeSource != com.qqmusictv.data.netease.MeloSourceMode.NETEASE) {
+                activeSource = com.qqmusictv.data.netease.MeloSourceMode.NETEASE
+                com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(activeSource)
+            }
+            onDataRefresh()
+        },
+        onDismiss = { showNeteaseQr = false }
+    )
     if (showDebugLogsQr) DebugLogsQrDialog(
         url = debugLogsUrl,
         onDismiss = { showDebugLogsQr = false }

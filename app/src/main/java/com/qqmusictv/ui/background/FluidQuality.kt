@@ -7,21 +7,21 @@ import com.qqmusictv.R
 enum class FluidQuality(private val labelId: Int, val maxEdge: Int, val fps: Int) {
     OFF(R.string.msg_004, 0, 0),
     STATIC(R.string.msg_005, 0, 0),
-    POWER_SAVE(R.string.msg_006, 640, 60),
-    STANDARD(R.string.msg_007, 960, 60),
-    HIGH_QUALITY(R.string.fluid_quality_high, 1280, 60);
+    POWER_SAVE(R.string.msg_006, 480, 24),
+    STANDARD(R.string.msg_007, 640, 30),
+    HIGH_QUALITY(R.string.fluid_quality_high, 960, 60);
     val label: String get() = tr(labelId)
 
 
     val animated: Boolean get() = fps > 0
 
     companion object {
-        fun fromName(name: String?): FluidQuality = entries.firstOrNull { it.name == name } ?: STANDARD
+        fun fromName(name: String?): FluidQuality = entries.firstOrNull { it.name == name } ?: POWER_SAVE
     }
 }
 
 internal data class FluidRenderState(
-    val quality: FluidQuality = FluidQuality.STANDARD,
+    val quality: FluidQuality = FluidQuality.POWER_SAVE,
     val playing: Boolean = false,
 )
 

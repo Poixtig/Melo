@@ -1,9 +1,9 @@
 {
-  "tag": "v2.0.0",
-  "version": "2.0.0",
-  "versionName": "2.0.0",
-  "versionCode": 2,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v2.0.0/Melo-v2.0.0-armeabi-v7a-release.apk",
-  "notes": "Melo v2.0.0 基于 XTune 完整内核重构升级：\n1. 完整继承 XTune 原版大屏美学、Apple Music 级流动极光背景、双语逐字歌词与原生 armeabi-v7a FFmpeg 硬/软解音频引擎；\n2. 默认采用暗黑 Apple Music 风格图标与配套暗黑 16:9 横版封面，并修复切换图标（暗黑/红色/白色）时横版封面同步切换；\n3. 彻底突破歌单 100 首上限（后台循环分页拉全量），修复动态 DJB2 g_tk 与 M800.mp3 音质链路；\n4. 升级多镜像（gh-proxy.org / gh-proxy.com / GitHub Raw）并发竞速自动更新检查。",
-  "releaseNotes": "Melo v2.0.0 基于 XTune 完整内核重构升级：\n1. 完整继承 XTune 原版大屏美学、Apple Music 级流动极光背景、双语逐字歌词与原生 armeabi-v7a FFmpeg 硬/软解音频引擎；\n2. 默认采用暗黑 Apple Music 风格图标与配套暗黑 16:9 横版封面，并修复切换图标（暗黑/红色/白色）时横版封面同步切换；\n3. 彻底突破歌单 100 首上限（后台循环分页拉全量），修复动态 DJB2 g_tk 与 M800.mp3 音质链路；\n4. 升级多镜像（gh-proxy.org / gh-proxy.com / GitHub Raw）并发竞速自动更新检查。"
+  "tag": "v2.1.0",
+  "version": "2.1.0",
+  "versionName": "2.1.0",
+  "versionCode": 3,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v2.1.0/Melo-v2.1.0-armeabi-v7a-release.apk",
+  "notes": "Melo v2.1.0 流畅度、双音源、双语翻译与原生暗黑图标全面升级：\n1. 根治卡顿：将流光背景默认档位优化为 480p / 24fps（GPU 负载降低约 85%），界面操作恢复丝滑流畅；\n2. 新增网易云音乐完整接入与账号切换：设置页支持一键切换「QQ 音乐 ↔ 网易云音乐」并新增网易云大屏扫码登录（800-803 状态机 + MUSIC_U 校验 + 24h 自动续期 + 全量分页）；\n3. 音质选择与双语翻译修复：修复 g_tk 参数异常，新增 4 档音质选择（臻品/Hi-Res → SQ 无损 FLAC → HQ 320k → 标准 128k），全面补齐 QQ 音乐与网易云英文歌中文翻译歌词；\n4. 原生 Apple Music 暗黑图标与同步横版封面：提取原生音符重绘暗黑标准图标与无文字暗黑 16:9 横版封面，切换暗黑/红/白图标时横版封面同步变化；\n5. 推荐页并发扩容与扫码导出报告：QQ 推荐页并发加载 7 大货架，并在「关于」页直接提供手机扫码导出诊断报告二维码。",
+  "releaseNotes": "Melo v2.1.0 流畅度、双音源、双语翻译与原生暗黑图标全面升级：\n1. 根治卡顿：将流光背景默认档位优化为 480p / 24fps（GPU 负载降低约 85%），界面操作恢复丝滑流畅；\n2. 新增网易云音乐完整接入与账号切换：设置页支持一键切换「QQ 音乐 ↔ 网易云音乐」并新增网易云大屏扫码登录（800-803 状态机 + MUSIC_U 校验 + 24h 自动续期 + 全量分页）；\n3. 音质选择与双语翻译修复：修复 g_tk 参数异常，新增 4 档音质选择（臻品/Hi-Res → SQ 无损 FLAC → HQ 320k → 标准 128k），全面补齐 QQ 音乐与网易云英文歌中文翻译歌词；\n4. 原生 Apple Music 暗黑图标与同步横版封面：提取原生音符重绘暗黑标准图标与无文字暗黑 16:9 横版封面，切换暗黑/红/白图标时横版封面同步变化；\n5. 推荐页并发扩容与扫码导出报告：QQ 推荐页并发加载 7 大货架，并在「关于」页直接提供手机扫码导出诊断报告二维码。"
 }
