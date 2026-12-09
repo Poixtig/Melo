@@ -104,7 +104,7 @@ fun GenreScreen(
 
         FadeThrough(state, modifier = Modifier.fillMaxSize(), contentKey = { when { it.isLoading -> "loading"; it.error != null -> "error"; it.sections.isEmpty() -> "empty"; else -> "content" } }) { state ->
             when {
-                state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Color(0xFF31C27C)) }
+                state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Color(0xFFFA243C)) }
                 state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                     Text(tr(R.string.msg_091), color = Color(0xFFFF453A), fontSize = 14.sp)
                 }
@@ -170,7 +170,7 @@ private fun VideoRow(section: GenreSection, playerVm: PlayerViewModel) {
                         Box(Modifier.width(240.dp).height(135.dp).focusedArtworkBorder(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)))) {
                             if (v.artworkUrl != null)
                                 AsyncImage(model = v.artworkUrl(500), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF31C27C)).padding(horizontal = 5.dp, vertical = 1.dp)) {
+                            Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFFA243C)).padding(horizontal = 5.dp, vertical = 1.dp)) {
                                 Text("MV", fontSize = 9.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }

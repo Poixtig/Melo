@@ -20,8 +20,8 @@ class LauncherIconManager(private val context: Context) {
 
     fun current(): LauncherIcon = when {
         pm.getComponentEnabledSetting(component(LauncherIcon.Red)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> LauncherIcon.Red
-        pm.getComponentEnabledSetting(component(LauncherIcon.White)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> LauncherIcon.White
-        else -> LauncherIcon.Dark
+        pm.getComponentEnabledSetting(component(LauncherIcon.Dark)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> LauncherIcon.Dark
+        else -> LauncherIcon.White
     }
 
     fun select(icon: LauncherIcon) {

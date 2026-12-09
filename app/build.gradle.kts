@@ -42,8 +42,8 @@ android {
         ndk { abiFilters += listOf("armeabi-v7a") }
         minSdk = 23
         targetSdk = 35
-        versionCode = (findProperty("MELO_VERSION_CODE") as String?)?.toIntOrNull() ?: 13
-        versionName = (findProperty("MELO_VERSION_NAME") as String?) ?: "0.3.1"
+        versionCode = (findProperty("MELO_VERSION_CODE") as String?)?.toIntOrNull() ?: 14
+        versionName = (findProperty("MELO_VERSION_NAME") as String?) ?: "0.3.2"
         buildConfigField("String", "UPDATE_BASE_URL", "\"https://raw.githubusercontent.com/Poixtig/Melo/main\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Set your proxy server IP here

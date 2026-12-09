@@ -14,6 +14,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.geometry.Offset
@@ -80,14 +81,43 @@ internal fun BoxScope.NextUpToast(progressState: androidx.compose.runtime.State<
         tween(if (motion.enabled) motion.enterMs else 0), label = "nextToast")
     val title = shownTitle ?: lastTitle
     if (alpha <= 0.01f || title == null) return
-    Column(
-        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 30.dp, bottom = 52.dp)
+    val pillShape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = 32.dp, bottom = 44.dp)
+            .widthIn(max = 340.dp)
             .graphicsLayer { this.alpha = alpha }
-            .background(Color(0xE6161616), RoundedCornerShape(10.dp))
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .background(Color(0xD91C1C1E), pillShape)
+            .border(1.dp, Color(0x28FFFFFF), pillShape)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(tr(R.string.msg_283), style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF31C27C), letterSpacing = 1.5.sp))
-        Text(title, maxLines = 1, style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+        com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.PLAY, size = 14.dp, color = Color(0xFFFA243C))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                tr(R.string.msg_283),
+                style = TextStyle(
+                    fontFamily = LocalTextStyle.current.fontFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xB8FFFFFF),
+                    letterSpacing = 1.0.sp,
+                ),
+            )
+            Text(
+                title,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                style = TextStyle(
+                    fontFamily = LocalTextStyle.current.fontFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                ),
+            )
+        }
     }
 }
 

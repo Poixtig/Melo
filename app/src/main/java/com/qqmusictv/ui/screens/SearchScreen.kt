@@ -107,7 +107,7 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                 BasicTextField(
                     value = state.query, onValueChange = vm::onQueryChange,
                     textStyle = TextStyle(color = com.qqmusictv.ui.theme.AppPalette.primary, fontSize = 18.sp),
-                    cursorBrush = SolidColor(Color(0xFF31C27C)), singleLine = true,
+                    cursorBrush = SolidColor(Color(0xFFFA243C)), singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                     ),
@@ -211,7 +211,7 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
         FadeThrough(state, modifier = Modifier.weight(1f).fillMaxWidth(), contentKey = { when { it.isLoading -> "loading"; it.error != null -> "error"; it.selectedGenreId != null -> "genre-${it.selectedGenreId}-${it.genreLoading}"; it.query.isBlank() -> "browse-${it.categories.isNotEmpty()}"; it.results != null -> "results"; else -> "empty" } }) { state ->
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    CircularProgressIndicator(color = Color(0xFF31C27C))
+                    CircularProgressIndicator(color = Color(0xFFFA243C))
                 }
                 state.results != null && (state.results!!.songs.isNotEmpty() || state.results!!.albums.isNotEmpty() || state.results!!.artists.isNotEmpty() || state.results!!.playlists.isNotEmpty() || state.results!!.curators.isNotEmpty()) -> {
                     val results = state.results!!

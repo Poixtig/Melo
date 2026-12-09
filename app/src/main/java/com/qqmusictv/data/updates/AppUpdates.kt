@@ -80,7 +80,7 @@ class AppUpdates(
         val j = JSONObject(raw)
         val ver = j.optString("versionName").ifBlank { j.optString("version") }
         val code = j.optInt("versionCode", 0)
-        val url = j.optString("apkUrl")
+        val url = j.optString("apkUrl").ifBlank { j.optString("downloadUrl") }
         val notes = j.optString("releaseNotes").ifBlank { j.optString("notes") }
         require(ver.isNotBlank() && code > 0 && url.startsWith("https://"))
         return UpdateInfo(

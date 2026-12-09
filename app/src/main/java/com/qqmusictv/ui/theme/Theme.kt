@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
-val QQGreen    = Color(0xFF31C27C)
+val QQGreen    = Color(0xFFFA243C)
 val DeepBlack   = Color(0xFF000000)
 val SurfaceDark = Color(0xFF111111)
 val OnSurface   = Color(0xFFE5E5E7)

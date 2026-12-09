@@ -59,7 +59,7 @@ fun NowPlayingBar(playerVm: PlayerViewModel, modifier: Modifier = Modifier) {
                 else 0f
 
                 Box(modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)))) {
-                    Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(Color(0xFF31C27C)))
+                    Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(Color(0xFFFA243C)))
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(formatMs(state.progressMs), fontSize = 9.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
@@ -84,11 +84,11 @@ private fun TransportBtn(icon: String, onClick: () -> Unit, isPrimary: Boolean =
         modifier = Modifier.size(if (isPrimary) 40.dp else 34.dp),
         shape    = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         colors   = ClickableSurfaceDefaults.colors(
-            containerColor        = if (isPrimary) Color(0xFF31C27C) else Color.Transparent,
+            containerColor        = if (isPrimary) Color(0xFFFA243C) else Color.Transparent,
             focusedContainerColor = if (isPrimary) Color(0xFFE01F33) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.15f),
-        glow  = ClickableSurfaceDefaults.glow(focusedGlow = Glow(Color(0xFF31C27C).copy(alpha = 0.4f), 10.dp)),
+        glow  = ClickableSurfaceDefaults.glow(focusedGlow = Glow(Color(0xFFFA243C).copy(alpha = 0.4f), 10.dp)),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Text(icon, fontSize = if (isPrimary) 14.sp else 12.sp, color = if (isPrimary) Color.White else com.qqmusictv.ui.theme.AppPalette.primary)

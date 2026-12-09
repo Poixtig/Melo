@@ -1,16 +1,18 @@
 package com.qqmusictv.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -21,16 +23,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.qqmusictv.i18n.tr
+import androidx.tv.material3.*
+import com.qqmusictv.ui.components.ContentActionShape
+import com.qqmusictv.ui.components.TouchSurface
 import com.qqmusictv.ui.theme.AppPalette
 import com.qqmusictv.util.QrCode
 
-/** 简单 QR 弹窗：显示下载 zip 的二维码 + URL。 */
+/** tvOS Apple Music 风格诊断二维码弹窗（支持 /report 与 /debug.zip）。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-internal fun DebugLogsQrDialog(url: String, onDismiss: () -> Unit) {
+internal fun DebugLogsQrDialog(
+    url: String,
+    onDismiss: () -> Unit,
+    title: String? = null,
+    subtitle: String? = null,
+) {
     val english = com.qqmusictv.i18n.AppLanguage.code == "en"
     fun tx(zh: String, en: String) = if (english) en else zh
-    val qrMatrix = remember(url) { QrCode.encode(url) }
+    val qrMatrix = remember(url) { if (url.isNotBlank()) QrCode.encode(url) else null }
+    val closeFocus = remember { FocusRequester() }
+    val dialogShape = RoundedCornerShape(24.dp)
+    val surfaceColor = AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xF21C1C1E))
+    val rimColor = AppPalette.adaptive(Color(0x1A000000), Color(0x24FFFFFF))
+    val focusedBg = AppPalette.adaptive(Color(0xFF1D1D1F), Color.White)
+    val focusedInk = AppPalette.adaptive(Color.White, Color.Black)
+
+    LaunchedEffect(Unit) {
+        runCatching { closeFocus.requestFocus() }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -38,71 +58,91 @@ internal fun DebugLogsQrDialog(url: String, onDismiss: () -> Unit) {
     ) {
         Box(
             Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 40.dp)
-                .background(
-                    AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF1C1C1E)),
-                    RoundedCornerShape(24.dp)
-                )
+                .width(460.dp)
+                .background(surfaceColor, dialogShape)
+                .border(1.dp, rimColor, dialogShape)
         ) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 36.dp, horizontal = 32.dp),
+                    .padding(vertical = 32.dp, horizontal = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    tx("诊断日志", "Diagnostic logs"),
+                    title ?: tx("诊断日志", "Diagnostic logs"),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7))
                 )
 
                 if (qrMatrix != null) {
-                    QrCanvas(qrMatrix, Modifier.size(240.dp))
+                    QrCanvas(qrMatrix, Modifier.size(220.dp))
                 } else {
                     Box(
                         Modifier
-                            .size(240.dp)
-                            .background(Color(0xFFEEEEEE), RoundedCornerShape(8.dp)),
+                            .size(220.dp)
+                            .background(Color(0xFF2C2C2E), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            tx("URL 太长，无法生成二维码", "URL too long for QR"),
+                            tx("无法生成二维码（局域网服务未就绪）", "QR unavailable (LAN server not ready)"),
                             fontSize = 13.sp,
-                            color = Color(0xFF888888)
+                            textAlign = TextAlign.Center,
+                            color = Color(0xFFAEAEB2),
+                            modifier = Modifier.padding(16.dp)
                         )
                     }
                 }
 
                 Text(
-                    tx("手机扫码下载 zip 日志文件", "Scan with phone to download zip logs"),
+                    subtitle ?: tx("手机扫码下载完整诊断日志包", "Scan with phone to download diagnostic bundle"),
                     fontSize = 14.sp,
-                    color = AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8))
-                )
-
-                Text(
-                    url,
-                    fontSize = 13.sp,
-                    fontFamily = FontFamily.Monospace,
                     textAlign = TextAlign.Center,
-                    color = AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)),
-                    modifier = Modifier.fillMaxWidth()
+                    color = AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFAEAEB2))
                 )
+
+                if (url.isNotBlank()) {
+                    Text(
+                        url,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace,
+                        textAlign = TextAlign.Center,
+                        color = AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Text(
-                    tx("请确保手机和电视在同一局域网",
-                        "Make sure phone and TV are on the same Wi-Fi"),
+                    tx("请确保手机和电视在同一局域网", "Make sure phone and TV are on the same Wi-Fi"),
                     fontSize = 12.sp,
-                    color = AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA))
+                    color = AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFF8E8E93))
                 )
 
-                androidx.compose.material3.TextButton(
+                TouchSurface(
                     onClick = onDismiss,
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .width(180.dp)
+                        .height(48.dp)
+                        .focusRequester(closeFocus),
+                    shape = ClickableSurfaceDefaults.shape(ContentActionShape),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = AppPalette.adaptive(Color(0xFFE5E5EA), Color(0xFF2C2C2E)),
+                        focusedContainerColor = focusedBg,
+                        contentColor = AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFE5E5EA)),
+                        focusedContentColor = focusedInk,
+                    ),
+                    border = ClickableSurfaceDefaults.border(
+                        border = Border.None,
+                        focusedBorder = Border(BorderStroke(1.5.dp, focusedBg.copy(alpha = 0.35f)), inset = 2.dp, shape = ContentActionShape),
+                    ),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                    glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
                 ) {
-                    Text(tx("关闭", "Close"), fontSize = 16.sp)
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(tx("关闭", "Close"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -112,9 +152,9 @@ internal fun DebugLogsQrDialog(url: String, onDismiss: () -> Unit) {
 /** 在 Canvas 上画 QR 码。module 是深色，背景白色，带 1 module 的 quiet zone。 */
 @Composable
 private fun QrCanvas(matrix: Array<BooleanArray>, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.background(Color.White, RoundedCornerShape(8.dp))) {
+    Canvas(modifier = modifier.background(Color.White, RoundedCornerShape(12.dp))) {
         val n = matrix.size
-        val totalCells = n + 2 // 加 quiet zone
+        val totalCells = n + 2
         val cellPx = this.size.width / totalCells
         val offset = cellPx
 

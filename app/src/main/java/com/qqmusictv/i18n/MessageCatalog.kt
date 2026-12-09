@@ -308,7 +308,7 @@ internal object MessageCatalog {
         R.string.msg_296 to ("新视频" to "New Video"),
         R.string.msg_297 to ("新专辑" to "New Album"),
         R.string.msg_298 to ("取消" to "Cancel"),
-        R.string.msg_299 to ("退出 QQ音乐？" to "Quit QQ Music?"),
+        R.string.msg_299 to ("退出 Melo？" to "Quit Melo?"),
         R.string.msg_300 to ("退出" to "Quit"),
         R.string.msg_301 to ("歌词字体加载中，%1\$s%%" to "Loading lyric fonts, %1\$s%%"),
         R.string.msg_302 to ("歌词字体加载进度" to "Lyric font download progress"),

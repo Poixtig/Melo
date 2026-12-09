@@ -54,7 +54,7 @@ fun AddToDialog(playerVm: PlayerViewModel, song: Song, onDismiss: () -> Unit) {
             val pls = playlists
             when {
                 pls == null -> Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) {
-                    androidx.compose.material3.CircularProgressIndicator(color = Color(0xFF31C27C))
+                    androidx.compose.material3.CircularProgressIndicator(color = Color(0xFFFA243C))
                 }
                 pls.isEmpty() -> Text(tr(R.string.msg_136), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp))

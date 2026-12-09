@@ -526,6 +526,36 @@ object NeteaseEngine {
         }.getOrDefault(emptyList())
     }
 
+    private fun normalizeLyricText(raw: String): String {
+        if (raw.isEmpty()) return raw
+        var s = raw
+            .replace("&apos;", "'")
+            .replace("&#39;", "'")
+            .replace("&#x27;", "'")
+            .replace("&quot;", "\"")
+            .replace("&amp;", "&")
+            // 统一中英文弯单引号/全角撇号为半角 ASCII 撇号，防止 Android 中文系统按全角字宽渲染导致 Can't 裂开
+            .replace('‘', ''')
+            .replace('’', ''')
+            .replace('′', ''')
+            .replace('＇', ''')
+            .replace('ʼ', ''')
+        val hasCjk = s.any { it in '一'..'鿿' || it in '぀'..'ヿ' || it in '가'..'힯' }
+        if (!hasCjk) {
+            s = s.replace('“', '"')
+                .replace('”', '"')
+                .replace('＂', '"')
+                .replace("，", ", ")
+                .replace('？', '?')
+                .replace('！', '!')
+                .replace("：", ": ")
+                .replace("；", "; ")
+                .replace(Regex(" {2,}"), " ")
+                .trim()
+        }
+        return s
+    }
+
     fun parseBilingual(mainLrc: String, transLrc: String?): List<LyricLine> {
         val tag = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
         fun parseMap(raw: String?): List<Pair<Long, String>> {
@@ -533,7 +563,8 @@ object NeteaseEngine {
             val out = ArrayList<Pair<Long, String>>()
             raw.lineSequence().forEach { line ->
                 val matches = tag.findAll(line).toList(); if (matches.isEmpty()) return@forEach
-                val text = line.substring(matches.last().range.last + 1).trim()
+                val rawText = line.substring(matches.last().range.last + 1).trim()
+                val text = normalizeLyricText(rawText)
                 if (text.isEmpty() || text == "//" || (text.startsWith("[") && text.endsWith("]"))) return@forEach
                 for (m in matches) {
                     val min = m.groupValues[1].toLongOrNull() ?: continue

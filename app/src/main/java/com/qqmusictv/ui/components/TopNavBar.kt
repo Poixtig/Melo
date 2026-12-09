@@ -61,7 +61,7 @@ private fun EqBars(beatAnalyzer: com.qqmusictv.media.BeatAnalyzer?) {
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(12.dp).testTag("dynamicPlayingIndicator")) {
         listOf(w1, w2, w3).forEach { wob ->
             val frac = (wob * 0.28f + punch * 0.9f).coerceIn(0.18f, 1f)
-            Box(Modifier.width(2.dp).fillMaxHeight(frac).clip(RoundedCornerShape(1.dp)).background(Color(0xFF31C27C)))
+            Box(Modifier.width(2.dp).fillMaxHeight(frac).clip(RoundedCornerShape(1.dp)).background(Color(0xFFFA243C)))
         }
     }
 }
@@ -178,7 +178,7 @@ fun TopNavBar(
                             com.qqmusictv.ui.navigation.TabMotion.selectionDuration(initialState, targetState),
                             easing = com.qqmusictv.ui.navigation.TabMotion.easing) },
                         label = "tabInk:${tab.name}",
-                    ) { target -> if (target == tab) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF31C27C), Color(0xFF3ED694)) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFEDEDF0), Color(0xFFEDEDF0)) }
+                    ) { target -> if (target == tab) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF000000), Color(0xFF000000)) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFEDEDF0), Color(0xFFEDEDF0)) }
                     val glyph = when (tab) {
                         TopNavTab.NowPlaying -> Glyph.PLAY
                         TopNavTab.Browse -> Glyph.ALBUM

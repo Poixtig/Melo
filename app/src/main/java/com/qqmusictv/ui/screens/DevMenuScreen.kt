@@ -71,25 +71,23 @@ fun DevMenuScreen(
     var ncmNick by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.storedNickname()) }
     var audioQuality by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.audioQuality()) }
     var debugLogsUrl by remember { mutableStateOf("") }
+    var debugLogsTitle by remember { mutableStateOf<String?>(null) }
+    var debugLogsSubtitle by remember { mutableStateOf<String?>(null) }
+    var exportingLogs by remember { mutableStateOf(false) }
+    val devScope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val english = com.qqmusictv.i18n.AppLanguage.code == "en"
     fun tx(zh: String, en: String) = if (english) en else zh
     var showQQWebLogin by remember { mutableStateOf(false) }
     val qqCookies = remember(ctx) { qqCookieStore(ctx) }
     var qqLoggedIn by remember { mutableStateOf(qqCookies.hasLogin()) }
-    LaunchedEffect(Unit) {
-        while (true) { qqLoggedIn = qqCookies.hasLogin(); kotlinx.coroutines.delay(2_000) }
-    }
-    LaunchedEffect(Unit) { vm.checkUpdates() }
+    LaunchedEffect(showQQWebLogin, confirmLogout) { qqLoggedIn = qqCookies.hasLogin() }
+    LaunchedEffect(Unit) { vm.checkUpdates(); vm.refreshCacheUsage() }
 
-    // Live network activity — polled from the shared NetworkLog buffer.
+    // Live network activity — polled only while developer panel is expanded.
     var netLogs by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(showDev) {
-        while (showDev) { netLogs = vm.networkLogs(); kotlinx.coroutines.delay(1000) }
-    }
-
-    LaunchedEffect(vm) {
-        while (true) { vm.refreshCacheUsage(); kotlinx.coroutines.delay(2_000) }
+        while (showDev) { netLogs = vm.networkLogs(); kotlinx.coroutines.delay(1500) }
     }
 
     var remote by remember { mutableStateOf(playerVm.remoteOverride()) }
@@ -276,9 +274,11 @@ fun DevMenuScreen(
                 SettingDivider()
                 ActionSettingRow(
                     tx("扫码导出诊断报告", "Export diagnostic report via QR"),
-                    tx("手机扫码直接下载运行日志与播放诊断报告（melo-bugreport.txt）", "Scan QR on your phone to download diagnostic report"),
+                    tx("包含内存状态、双源配置、崩溃记录、网络日志与 logcat（melo-bugreport.txt）", "Includes memory, accounts, crashes, network logs and logcat"),
                     trailing = tx("显示二维码", "Show QR")
                 ) {
+                    debugLogsTitle = tx("诊断报告", "Diagnostic report")
+                    debugLogsSubtitle = tx("手机扫码直接下载完整诊断报告（melo-bugreport.txt）", "Scan with phone to download melo-bugreport.txt")
                     debugLogsUrl = state.webServerUrl.trimEnd('/') + "/report"
                     showDebugLogsQr = true
                 }
@@ -325,13 +325,23 @@ fun DevMenuScreen(
             item {
                 SettingsSection(tx("诊断日志", "Diagnostic logs")) {
                     ActionSettingRow(
-                        tx("导出日志（扫码下载）", "Export logs (QR download)"),
-                        tx("包含崩溃堆栈、网络请求、app 日志和 logcat",
-                            "Crash stack, network, app logs and logcat"),
+                        tx("导出完整日志包（扫码下载）", "Export full log bundle (QR download)"),
+                        if (exportingLogs) tx("正在打包诊断报告与 logcat…", "Packaging diagnostics and logcat…")
+                        else tx("打包崩溃堆栈、运行诊断、网络请求、app 日志和 logcat（zip）", "Zip bundle of crashes, diagnostics, network, app logs and logcat"),
+                        trailing = if (exportingLogs) tx("打包中…", "Packing…") else tx("生成二维码", "Generate QR"),
                         onClick = {
-                            kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                val url = runCatching { vm.buildDebugLogs() }.getOrDefault("")
-                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            if (exportingLogs) return@ActionSettingRow
+                            exportingLogs = true
+                            devScope.launch {
+                                val url = runCatching {
+                                    kotlinx.coroutines.withTimeoutOrNull(8_000L) { vm.buildDebugLogs() }.orEmpty()
+                                }.getOrDefault("")
+                                exportingLogs = false
+                                if (url.isBlank()) {
+                                    android.widget.Toast.makeText(ctx, tx("日志打包失败，请确认局域网服务已开启", "Failed to build logs; check LAN server"), android.widget.Toast.LENGTH_SHORT).show()
+                                } else {
+                                    debugLogsTitle = tx("完整诊断日志包", "Full diagnostic log bundle")
+                                    debugLogsSubtitle = tx("手机扫码下载 melo_debug_*.zip", "Scan with phone to download melo_debug_*.zip")
                                     debugLogsUrl = url
                                     showDebugLogsQr = true
                                 }
@@ -376,6 +386,8 @@ fun DevMenuScreen(
     )
     if (showDebugLogsQr) DebugLogsQrDialog(
         url = debugLogsUrl,
+        title = debugLogsTitle,
+        subtitle = debugLogsSubtitle,
         onDismiss = { showDebugLogsQr = false }
     )
 
@@ -588,7 +600,7 @@ private fun Toggle(label: String, on: Boolean, sub: String, enabled: Boolean = t
             verticalAlignment = Alignment.CenterVertically) {
             SettingText(label, sub)
             Box(Modifier.width(48.dp).height(28.dp)
-                .background(if (on) Color(0xFF31C27C) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFD2D2D7), Color(0xFF55555C)), RoundedCornerShape(50)),
+                .background(if (on) Color(0xFFFA243C) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFD2D2D7), Color(0xFF55555C)), RoundedCornerShape(50)),
                 contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
                 Box(Modifier.padding(3.dp).size(22.dp).background(Color.White, RoundedCornerShape(50)))
             }

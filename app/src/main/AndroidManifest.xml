@@ -16,8 +16,8 @@
         android:name=".QQMusicTvApp"
         android:allowBackup="false"
         android:label="Melo"
-        android:icon="@mipmap/ic_launcher_dark"
-        android:banner="@drawable/banner_dark"
+        android:icon="@mipmap/ic_launcher_white"
+        android:banner="@drawable/banner_white"
         android:theme="@style/Theme.QQMusicTv"
         android:usesCleartextTraffic="true">
 
@@ -31,7 +31,7 @@
             android:name=".MainActivity"
             android:theme="@style/Theme.QQMusicTv.Launch"
             android:exported="true"
-            android:banner="@drawable/banner_dark"
+            android:banner="@drawable/banner_white"
             android:screenOrientation="fullUser"
             android:resizeableActivity="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
@@ -39,7 +39,7 @@
         </activity>
 
         <activity-alias android:name=".DarkLauncher" android:targetActivity=".MainActivity"
-            android:enabled="true" android:exported="true" android:label="Melo"
+            android:enabled="false" android:exported="true" android:label="Melo"
             android:icon="@mipmap/ic_launcher_dark" android:banner="@drawable/banner_dark">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -59,7 +59,7 @@
         </activity-alias>
 
         <activity-alias android:name=".WhiteLauncher" android:targetActivity=".MainActivity"
-            android:enabled="false" android:exported="true" android:label="Melo"
+            android:enabled="true" android:exported="true" android:label="Melo"
             android:icon="@mipmap/ic_launcher_white" android:banner="@drawable/banner_white">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

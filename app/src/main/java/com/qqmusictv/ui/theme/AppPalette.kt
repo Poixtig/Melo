@@ -22,6 +22,6 @@ object AppPalette {
     val secondary get() = adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8))
     val surface get() = adaptive(Color(0xFFF5F5F7), Color(0xFF222225))
     val selected get() = adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))
-    val accent = Color(0xFF31C27C)
+    val accent = Color(0xFFFA243C)
     fun contentOn(background: Color): Color = if (background.luminance() < 0.4f) Color.White else Color(0xFF1D1D1F)
 }

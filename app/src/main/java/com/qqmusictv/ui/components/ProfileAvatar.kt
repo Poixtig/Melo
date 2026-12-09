@@ -23,7 +23,7 @@ import com.qqmusictv.R
 
 /** Small QQ Music note mark shown in the top bar when no account avatar is available. */
 @Composable
-fun QQNoteMark(modifier: Modifier = Modifier, color: Color = Color(0xFF31C27C)) {
+fun QQNoteMark(modifier: Modifier = Modifier, color: Color = Color(0xFFFA243C)) {
     Box(modifier, contentAlignment = Alignment.Center) {
         androidx.compose.material3.Text(
             text = "♪",

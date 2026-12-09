@@ -250,7 +250,7 @@ fun BrowseScreen(
                     Text(tr(R.string.msg_021), color = Color(0xFFFF453A), fontSize = 16.sp)
                     Text(state.error ?: "", color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 12.sp)
                     Spacer(Modifier.height(16.dp))
-                    Surface(onClick = { vm.load() }, colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF31C27C))) {
+                    Surface(onClick = { vm.load() }, colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFFFA243C))) {
                         Text(tr(R.string.msg_138), color = Color.White, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
                     }
                 }
@@ -426,7 +426,7 @@ private fun BrowseVideoRow(title: String, videos: List<com.qqmusictv.data.model.
                             if (v.artworkUrl != null)
                                 AsyncImage(model = v.artworkUrl(480), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             if (v.isMusicVideo) {
-                                Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF31C27C)).padding(horizontal = 5.dp, vertical = 1.dp)) {
+                                Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFFA243C)).padding(horizontal = 5.dp, vertical = 1.dp)) {
                                     Text("MV", fontSize = 9.sp, color = Color.White, fontWeight = FontWeight.Bold)
                                 }
                             }

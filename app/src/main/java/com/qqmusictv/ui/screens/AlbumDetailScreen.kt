@@ -68,7 +68,7 @@ fun AlbumDetailScreen(
     FadeThrough(state, modifier = modifier.fillMaxSize(), contentKey = { when { it.isLoading && it.tracks.isEmpty() -> "loading"; it.album == null -> "empty"; else -> "content" } }) { state ->
         if (state.isLoading && state.tracks.isEmpty()) {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFF31C27C))
+                CircularProgressIndicator(color = Color(0xFFFA243C))
             }
             return@FadeThrough
         }
@@ -106,15 +106,15 @@ fun AlbumDetailScreen(
                     Surface(
                         onClick = { onArtistClick(albumArtistId) },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(4.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color(0x1A31C27C)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color(0x1AFA243C)),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
                         modifier = Modifier.padding(top = 4.dp).returnToTabOnUp(onReturnToTab),
                     ) {
-                        Text(album.artistName, fontSize = 15.sp, color = Color(0xFF31C27C),
+                        Text(album.artistName, fontSize = 15.sp, color = Color(0xFFFA243C),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                 } else {
-                    Text(album.artistName, fontSize = 15.sp, color = Color(0xFF31C27C),
+                    Text(album.artistName, fontSize = 15.sp, color = Color(0xFFFA243C),
                         modifier = Modifier.padding(top = 4.dp))
                 }
                 album.releaseDate?.let {
@@ -135,7 +135,7 @@ fun AlbumDetailScreen(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).returnToTabOnUp(onReturnToTab),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        PillButton(Glyph.PLAY, tr(R.string.msg_001), Color(0xFF31C27C), modifier = playEntryFocus) {
+                        PillButton(Glyph.PLAY, tr(R.string.msg_001), Color(0xFFFA243C), modifier = playEntryFocus) {
                             playerVm.playAlbum(state.tracks)
                         }
                         PillButton(Glyph.SHUFFLE, tr(R.string.msg_098), com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))) {

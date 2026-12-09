@@ -96,7 +96,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     fun requestTabFocus(tab: TopNavTab) {
         returnState.cancel()
         selectedTab = tab
-        tabFocus.getValue(tab).requestFocus()
+        runCatching { tabFocus.getValue(tab).requestFocus() }
     }
     // Bolt 式 UP 兜底：Activity 只在「光标位于内容第一行」时拦截 UP，这里负责把焦点送回胶囊。
     LaunchedEffect(Unit) {
@@ -418,11 +418,24 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
         }
     }
     val returnFromPlayer: () -> Unit = {
+        val prevRoute = navController.previousBackStackEntry?.destination?.route
         focusManager.clearFocus(force = true)
         returnState.back()
+        if (prevRoute == Screen.Library.route) {
+            returnState.returnToTab = TopNavTab.Library
+        } else if (prevRoute == Screen.Browse.route) {
+            returnState.returnToTab = TopNavTab.Browse
+        } else if (prevRoute == Screen.Search.route) {
+            returnState.returnToTab = TopNavTab.Search
+        } else if (prevRoute == Screen.DevMenu.route) {
+            returnState.returnToTab = TopNavTab.Dev
+        }
     }
     LaunchedEffect(returnState.returnToTab) {
-        returnState.returnToTab?.let { requestTabFocus(it); returnState.returnToTab=null }
+        val target = returnState.returnToTab ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(60)
+        requestTabFocus(target)
+        returnState.returnToTab = null
     }
     // Register root-page handlers INSIDE each NavHost destination, before its
     // content. This beats NavHost's pop handler while preserving child dialogs/IME.

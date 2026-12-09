@@ -6,11 +6,11 @@ on:
       version_name:
         description: "Release version name"
         required: false
-        default: "0.3.1"
+        default: "0.3.2"
       version_code:
         description: "Release version code"
         required: false
-        default: "13"
+        default: "14"
   push:
     branches: [ main ]
     tags: [ "v*" ]
@@ -38,8 +38,8 @@ jobs:
 
       - name: Assemble 32-bit armeabi-v7a Release APK
         run: |
-          VERSION="${{ github.event.inputs.version_name || '0.3.1' }}"
-          VCODE="${{ github.event.inputs.version_code || '13' }}"
+          VERSION="${{ github.event.inputs.version_name || '0.3.2' }}"
+          VCODE="${{ github.event.inputs.version_code || '14' }}"
           gradle :app:assembleRelease -PMELO_VERSION_NAME="$VERSION" -PMELO_VERSION_CODE="$VCODE" --stacktrace
           APK_SRC="app/build/outputs/apk/release/app-release.apk"
           APK_OUT="app/build/outputs/apk/release/Melo-v${VERSION}-armeabi-v7a-release.apk"

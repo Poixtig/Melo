@@ -28,7 +28,11 @@ class QQMusicTvApp : Application(), ImageLoaderFactory {
      */
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
-            .memoryCache { MemoryCache.Builder(this).maxSizeBytes(64 * 1024 * 1024).build() }
+            .memoryCache {
+                val maxHeap = Runtime.getRuntime().maxMemory()
+                val capBytes = if (maxHeap <= 256L * 1024 * 1024) 24 * 1024 * 1024 else 48 * 1024 * 1024
+                MemoryCache.Builder(this).maxSizeBytes(capBytes).build()
+            }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))

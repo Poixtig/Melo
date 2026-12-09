@@ -355,7 +355,7 @@ body{font-family:"PingFang SC",sans-serif;margin:0;padding:24px;background:#f5f5
 h1{font-size:20px;margin:0 0 6px}
 p{font-size:14px;line-height:1.6;color:#6e6e73}
 textarea{width:100%;box-sizing:border-box;height:160px;border:1px solid #d2d2d7;border-radius:12px;padding:12px;font-size:13px;background:#fff}
-button{margin-top:12px;width:100%;padding:14px;border:0;border-radius:12px;background:#31c27c;color:#fff;font-size:16px;font-weight:600}
+button{margin-top:12px;width:100%;padding:14px;border:0;border-radius:12px;background:#FA243C;color:#fff;font-size:16px;font-weight:600}
 .card{max-width:520px;margin:0 auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .ok{color:#1a7f4b}.warn{color:#b25000}
 .hint{font-size:12px;color:#86868b}
@@ -498,27 +498,54 @@ $state
         body.split("&").find { it.startsWith("$field=") }?.removePrefix("$field=")
             ?.replace("+", " ")?.let { URLDecoder.decode(it, "UTF-8") } ?: ""
 
-    /** A single self-contained text dump for bug reports: environment + crash + logs. */
-    private fun bugReport(): String {
+    /** A single self-contained text dump for bug reports: environment + memory + accounts + playback + crash + logs + logcat. */
+    fun bugReportText(includeLogcat: Boolean = true): String {
         val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val crash = com.qqmusictv.util.CrashReporter.lastCrash(context)
+        val rt = Runtime.getRuntime()
+        val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
+        val totalMb = rt.totalMemory() / (1024 * 1024)
+        val maxMb = rt.maxMemory() / (1024 * 1024)
+        val nativeMb = android.os.Debug.getNativeHeapAllocatedSize() / (1024 * 1024)
+        val dm = context.resources.displayMetrics
+        val pp = context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
         return buildString {
-            appendLine("===== Melo — bug report =====")
+            appendLine("===== Melo — 诊断报告 / Diagnostic Report =====")
             appendLine("Generated: $ts")
-            appendLine("App: v${com.qqmusictv.BuildConfig.VERSION_NAME} (${com.qqmusictv.BuildConfig.VERSION_CODE})")
+            appendLine("App: Melo v${com.qqmusictv.BuildConfig.VERSION_NAME} (code ${com.qqmusictv.BuildConfig.VERSION_CODE}, ${com.qqmusictv.BuildConfig.BUILD_TYPE})")
             appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
-            appendLine("Token set: ${prefs.hasMUT()}")
+            appendLine("ABI: ${android.os.Build.SUPPORTED_ABIS.joinToString(", ")} · Display: ${dm.widthPixels}x${dm.heightPixels} @${dm.density}x")
+            appendLine("LAN Server: ${serverUrl()} (running=$running)")
+            appendLine()
+            appendLine("===== RUNTIME MEMORY =====")
+            appendLine("Dalvik Heap: used=${usedMb}MB / allocated=${totalMb}MB / max=${maxMb}MB")
+            appendLine("Native Heap Allocated: ${nativeMb}MB")
+            appendLine()
+            appendLine("===== SOURCES & PLAYBACK CONFIG =====")
+            appendLine("Active Source: ${com.qqmusictv.data.netease.NeteaseEngine.activeSource().name}")
+            appendLine("Audio Quality: ${com.qqmusictv.data.netease.NeteaseEngine.audioQuality().name}")
+            appendLine("QQ Music Logged In: ${qqCookies.hasLogin()} (MUT set: ${prefs.hasMUT()})")
+            appendLine("NetEase Logged In: ${com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()} (nick: ${com.qqmusictv.data.netease.NeteaseEngine.storedNickname()})")
+            appendLine("Crossfade: ${crossfadePrefs.getDuration()}ms · Lyrics Offset: ${lyricsOffsetPrefs.getOffset()}ms")
+            appendLine("Volume Leveling: ${pp.getBoolean("volume_leveling", false)} · Background Play: ${pp.getBoolean("background_play", false)}")
             appendLine()
             appendLine("===== LAST CRASH =====")
             appendLine(crash ?: "(none recorded)")
             appendLine()
-            appendLine("===== NETWORK REQUESTS =====")
+            appendLine("===== NETWORK REQUESTS (${NetworkLog.getAll().size}) =====")
             NetworkLog.getAll().forEach { appendLine(it) }
             appendLine()
-            appendLine("===== APP LOG =====")
+            appendLine("===== APP LOG (${getLogs().size}) =====")
             getLogs().forEach { appendLine(it) }
+            if (includeLogcat) {
+                appendLine()
+                appendLine("===== LOGCAT TAIL (last 500 lines) =====")
+                appendLine(com.qqmusictv.util.DebugLogZipper.captureLogcat(500))
+            }
         }
     }
+
+    private fun bugReport(): String = bugReportText(includeLogcat = true)
 
     private fun status() = """{"hasMUT":${prefs.hasMUT()},"mutLen":${prefs.getMUT().length},"url":"${serverUrl()}","hasCrash":${com.qqmusictv.util.CrashReporter.lastCrash(context) != null}}"""
     private fun logsJson() = "[${getLogs().joinToString(",") { "\"${it.replace("\"","'")}\"" }}]"
@@ -544,10 +571,10 @@ $state
             "<div class=$cls>${log.replace("<","&lt;")}</div>"
         }.ifEmpty { "<div class=d>No requests yet.</div>" }
         val page = """<!DOCTYPE html><html lang="${if (language == "zh") "zh-CN" else "en"}"><head><meta charset=UTF-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>QQ音乐 登录</title><style>
+<title>Melo 电视音乐</title><style>
 *{box-sizing:border-box;margin:0;padding:0}body{font-family:"Segoe UI",sans-serif;background:#fff;color:#1d1d1f;padding:32px 20px;max-width:620px;margin:auto;line-height:1.6}
 h1{font-size:28px;font-weight:700;margin-bottom:8px;letter-spacing:-.5px}
-.brand{color:#31c27c;font-size:14px;font-weight:600;margin-bottom:8px}
+.brand{color:#FA243C;font-size:14px;font-weight:600;margin-bottom:8px}
 .sub{font-size:15px;color:#6e6e73;margin-bottom:24px}
 .card{background:#f5f5f7;border-radius:18px;padding:20px;margin-bottom:16px}
 h2{font-size:18px;font-weight:600;color:#1d1d1f;margin-bottom:12px}

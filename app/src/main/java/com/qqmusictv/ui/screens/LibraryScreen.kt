@@ -151,7 +151,7 @@ fun LibraryScreen(
                     // If cached/previous data exists, keep showing it while refreshing
                     // so focus stays in the content and doesn't jump to the top bar.
                     state.isLoading && !state.hasContent(section) -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        CircularProgressIndicator(color = Color(0xFF31C27C))
+                        CircularProgressIndicator(color = Color(0xFFFA243C))
                     }
                     state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                         Text(tr(R.string.msg_096, com.qqmusictv.i18n.AppLanguage.message(state.error)), color = Color(0xFFFF3B30), fontSize = 14.sp)
@@ -277,7 +277,7 @@ private fun SectionSidebar(selected: LibrarySection, onReturnToTab: (() -> Unit)
                     .fillMaxWidth()
                     .height(with(density) { indicatorHeight.value.toDp() })
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x3331C27C)),
+                    .background(Color(0x33FA243C)),
             )
         }
         Column(
@@ -302,7 +302,7 @@ private fun SectionSidebar(selected: LibrarySection, onReturnToTab: (() -> Unit)
                     colors = ClickableSurfaceDefaults.colors(
                         // 选中底色由外层滑动指示器绘制，行本身保持透明才能透出它。
                         containerColor = Color.Transparent,
-                        focusedContainerColor = if (isSel) Color(0x4D31C27C) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)),
+                        focusedContainerColor = if (isSel) Color(0x4DFA243C) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)),
                     ),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
                     // The first content row goes straight Up to tabs; keep sort reachable from the sidebar.
@@ -326,7 +326,7 @@ private fun SectionSidebar(selected: LibrarySection, onReturnToTab: (() -> Unit)
                     ) {
                         Box(
                             Modifier.width(3.dp).height(18.dp).clip(RoundedCornerShape(2.dp))
-                                .background(if (isSel) Color(0xFF31C27C) else Color.Transparent)
+                                .background(if (isSel) Color(0xFFFA243C) else Color.Transparent)
                         )
                         Text(
                             text = s.label,
@@ -462,7 +462,7 @@ private fun SortRow(
             Text(label, fontSize = 14.sp, color = com.qqmusictv.ui.theme.AppPalette.primary,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f))
-            if (selected) Text("✓", fontSize = 15.sp, color = Color(0xFF31C27C))
+            if (selected) Text("✓", fontSize = 15.sp, color = Color(0xFFFA243C))
         }
     }
 }
@@ -754,8 +754,8 @@ private fun ContextMenuItem(label: String, onClick: () -> Unit, modifier: Modifi
 @Composable
 private fun SourceBadge(isNetease: Boolean) {
     val label = if (isNetease) "网易云" else "QQ"
-    val bg = if (isNetease) Color(0x33FA243C) else Color(0x3331C27C)
-    val fg = if (isNetease) Color(0xFFFF5C74) else Color(0xFF31C27C)
+    val bg = if (isNetease) Color(0x33FA243C) else Color(0x33FA243C)
+    val fg = if (isNetease) Color(0xFFFF5C74) else Color(0xFFFA243C)
     Box(Modifier.clip(RoundedCornerShape(4.dp)).background(bg).padding(horizontal = 5.dp, vertical = 1.dp)) {
         Text(label, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
@@ -775,7 +775,7 @@ private fun NoMutPlaceholder() {
 @Composable
 private fun SidebarItem(label: String, isSelected: Boolean, onClick: () -> Unit) {
     val bg     by animateColorAsState(if (isSelected) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225)) else Color.Transparent, tween(225))
-    val accent by animateColorAsState(if (isSelected) Color(0xFF31C27C) else Color.Transparent, tween(225))
+    val accent by animateColorAsState(if (isSelected) Color(0xFFFA243C) else Color.Transparent, tween(225))
     val text   by animateColorAsState(if (isSelected) com.qqmusictv.ui.theme.AppPalette.primary else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), tween(225))
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)),
@@ -811,7 +811,7 @@ private fun PlaylistPickerDialog(
             val pls = playlists
             when {
                 pls == null -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-                    androidx.compose.material3.CircularProgressIndicator(color = Color(0xFF31C27C))
+                    androidx.compose.material3.CircularProgressIndicator(color = Color(0xFFFA243C))
                 }
                 pls.isEmpty() -> Text(tr(R.string.msg_136), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp))
@@ -838,7 +838,7 @@ private fun SongLoadError(message: String, isLoading: Boolean, onRetry: () -> Un
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
             colors = com.qqmusictv.ui.components.contentActionColors(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225))),
             border = com.qqmusictv.ui.components.contentActionBorder(RoundedCornerShape(50))) {
-            Text(if (isLoading) tr(R.string.msg_137) else tr(R.string.msg_138), color = Color(0xFF31C27C), fontSize = 14.sp,
+            Text(if (isLoading) tr(R.string.msg_137) else tr(R.string.msg_138), color = Color(0xFFFA243C), fontSize = 14.sp,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
         }
     }

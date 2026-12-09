@@ -194,7 +194,11 @@ fun NowPlayingScreen(
         DisposableEffect(Unit) { onDispose { contentFocusLink.request = null } }
         // Parked off-screen the page still composes, so every Back it registers must be inert:
         // otherwise it would swallow the Back meant for the page the user is actually on.
-        androidx.activity.compose.BackHandler(enabled = active && !chromeVisible) { navVm.wakePlayerControls() }
+        // 正在播放页返回键分层：队列展开先关队列 → 控件/顶栏显示时先隐藏进入沉浸播放 → 沉浸态再按返回则退出播放页
+        androidx.activity.compose.BackHandler(enabled = active && chromeVisible && song != null && !showQueue) {
+            chromeVisible = false
+            navVm.setPlayerChromeVisible(false)
+        }
         androidx.activity.compose.BackHandler(enabled = active && showQueue && chromeVisible) { navVm.toggleQueuePanel() }
         val lyricsPanelVisible = !lyricsHidden && !(showQueue && chromeVisible)
         LaunchedEffect(song?.id, state.lyricsNotice, state.lyricsNoticeGeneration, state.isLoading, fontState.ready, lyricsPanelVisible) {
