@@ -38,8 +38,10 @@ jobs:
 
       - name: Assemble 32-bit armeabi-v7a Release APK
         run: |
-          VERSION="${{ github.event.inputs.version_name || '0.3.5' }}"
-          VCODE="${{ github.event.inputs.version_code || '17' }}"
+          VERSION="${{ github.event.inputs.version_name }}"
+          VCODE="${{ github.event.inputs.version_code }}"
+          if [ -z "$VERSION" ]; then VERSION="$(python3 -c 'import json; print(json.load(open("latest.json", encoding="utf-8"))["versionName"])')"; fi
+          if [ -z "$VCODE" ]; then VCODE="$(python3 -c 'import json; print(json.load(open("latest.json", encoding="utf-8"))["versionCode"])')"; fi
           gradle :app:assembleRelease -PMELO_VERSION_NAME="$VERSION" -PMELO_VERSION_CODE="$VCODE" --stacktrace
           APK_SRC="app/build/outputs/apk/release/app-release.apk"
           APK_OUT="app/build/outputs/apk/release/Melo-v${VERSION}-armeabi-v7a-release.apk"
