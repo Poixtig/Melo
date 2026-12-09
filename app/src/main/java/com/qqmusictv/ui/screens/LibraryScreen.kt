@@ -757,8 +757,8 @@ private fun ContextMenuItem(label: String, onClick: () -> Unit, modifier: Modifi
 @Composable
 private fun SourceBadge(isNetease: Boolean) {
     val label = if (isNetease) "网易云" else "QQ"
-    val bg = AppPalette.adaptive(Color(0x16000000), Color(0x22FFFFFF))
-    val fg = AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFE5E5EA))
+    val bg = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0x16000000), Color(0x22FFFFFF))
+    val fg = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFE5E5EA))
     Box(Modifier.clip(RoundedCornerShape(4.dp)).background(bg).padding(horizontal = 5.dp, vertical = 1.dp)) {
         Text(label, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
