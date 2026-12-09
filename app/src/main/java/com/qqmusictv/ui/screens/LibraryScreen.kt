@@ -558,7 +558,10 @@ private fun PlaylistCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(playlist.name, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, fontWeight = FontWeight.Medium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SourceBadge(isNetease = playlist.id.startsWith("pl.ncm_") || playlist.id.startsWith("ncm_"))
+                        Text(playlist.name, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
+                    }
                     if (playlist.curatorName.isNotEmpty())
                         Text(playlist.curatorName, fontSize = 10.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                 }
@@ -593,8 +596,10 @@ private fun AlbumGrid(albums: List<Album>, onAlbumClick: (String) -> Unit, onRet
     ) {
         val albumKeys = com.qqmusictv.ui.navigation.occurrenceKeys(albums.map { it.id })
         gridItemsIndexed(albums, key = { index, _ -> albumKeys[index] }) { index, album ->
-            AlbumCard(album = album, size = 150, onClick = { onAlbumClick(album.id) },
-                modifier = Modifier.animateItem().librarySortOnRight(index%4==3 || index==albums.lastIndex).returnToTabOnUp(if (index < 4) onReturnToTab else null))
+            Box(Modifier.animateItem().librarySortOnRight(index%4==3 || index==albums.lastIndex).returnToTabOnUp(if (index < 4) onReturnToTab else null)) {
+                AlbumCard(album = album, size = 150, onClick = { onAlbumClick(album.id) })
+                Box(Modifier.padding(6.dp)) { SourceBadge(isNetease = album.id.startsWith("ncm_")) }
+            }
         }
     }
 }
@@ -613,7 +618,8 @@ private fun ArtistList(artists: List<Artist>, onArtistClick: (String) -> Unit, o
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)))) {
                         if (artist.artworkUrl != null) AsyncImage(model = artist.artworkUrl(88), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
-                    Text(artist.name, fontSize = 14.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, fontWeight = FontWeight.Medium)
+                    Text(artist.name, fontSize = 14.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    SourceBadge(isNetease = artist.id.startsWith("ncm_"))
                 }
             }
         }
@@ -652,6 +658,7 @@ private fun SongList(
                         Text(song.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, fontWeight = FontWeight.Medium)
                         Text(song.artistName, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                     }
+                    SourceBadge(isNetease = song.id.startsWith("ncm_"))
                     Text(song.durationFormatted, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
                 }
             }
@@ -741,6 +748,16 @@ private fun ContextMenuItem(label: String, onClick: () -> Unit, modifier: Modifi
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Text(label, fontSize = 14.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp))
+    }
+}
+
+@Composable
+private fun SourceBadge(isNetease: Boolean) {
+    val label = if (isNetease) "网易云" else "QQ"
+    val bg = if (isNetease) Color(0x33FA243C) else Color(0x3331C27C)
+    val fg = if (isNetease) Color(0xFFFF5C74) else Color(0xFF31C27C)
+    Box(Modifier.clip(RoundedCornerShape(4.dp)).background(bg).padding(horizontal = 5.dp, vertical = 1.dp)) {
+        Text(label, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
 }
 

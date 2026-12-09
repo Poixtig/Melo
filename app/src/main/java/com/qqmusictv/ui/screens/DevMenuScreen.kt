@@ -220,6 +220,9 @@ fun DevMenuScreen(
                 Toggle(tr(R.string.msg_202), pstate.motionArtworkEnabled, tr(R.string.msg_203)) { playerVm.toggleMotionArtwork() }
                 SettingDivider()
                 Toggle(tr(R.string.msg_204), pstate.artworkRounded, tr(R.string.msg_205)) { playerVm.toggleArtworkRounded() }
+                SettingDivider()
+                Toggle(tx("自动开启歌词翻译", "Auto-show lyric translation"), pstate.showLyricTranslation,
+                    tx("播放外文歌曲时自动在歌词下方显示翻译", "Automatically display translated lyrics when available")) { playerVm.toggleLyricTranslation() }
 
             }
         }

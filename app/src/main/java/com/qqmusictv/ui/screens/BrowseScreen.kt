@@ -267,14 +267,14 @@ fun BrowseScreen(
 
         RestorePostLoginHomeTop(listState, restoreTopAfterLogin, onPostLoginTopRestored)
         val filteredSections = sections.filter { !it.title.contains("推荐") }
+        val personalizedTitles = setOf("猜你喜欢", "每日30首", "每日推荐", "私人 FM")
         val orderedShelves = run {
-            val personalizedTitles = setOf("猜你喜欢", "每日30首")
             val (_, rest) = state.shelves.partition { it.title in personalizedTitles }
             val (charts, rest2) = rest.partition { it.title.contains("榜") }
             val (picks, others) = rest2.partition { it.title.contains("推荐") }
             charts + others + picks
         }
-        val personalizedShelves = state.shelves.filter { it.title in setOf("猜你喜欢", "每日30首") }
+        val personalizedShelves = state.shelves.filter { it.title in personalizedTitles }
         android.util.Log.d("QQBrowse", "orderedShelves=${orderedShelves.map { "${it.title}(a=${it.albums.size},v=${it.videos.size})" }}")
 
         // 统一有序列表：personalized → home sections → ordered browse shelves
@@ -297,7 +297,7 @@ fun BrowseScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 100.dp, bottom = 102.dp),
+            contentPadding = PaddingValues(top = 100.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             // 1. 个性化推荐（猜你喜欢、每日30首）最前
@@ -343,7 +343,7 @@ fun BrowseScreen(
 }
 
 /** The "新内容" spotlight row: big landscape editorial cards with tagline + title over the wide art. */
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun SpotlightRow(
     title: String,
@@ -371,7 +371,9 @@ private fun SpotlightRow(
                     .then(if (isLast) Modifier.focusRequester(boundary.lastReq) else Modifier)
                     .focusProperties {
                         if (isFirst) boundary.prevLastReq?.let { up = it }
-                        if (isLast) boundary.nextFirstReq?.let { down = it }
+                        if (isLast) down = boundary.nextFirstReq ?: FocusRequester.Cancel
+                    } else if (boundary.nextFirstReq == null) Modifier.focusProperties {
+                        down = FocusRequester.Cancel
                     } else Modifier
                 com.qqmusictv.ui.components.SpotlightHeroCard(
                     album = album, width = 360, modifier = borderModifier,
@@ -391,7 +393,7 @@ private fun SpotlightRow(
 }
 
 /** Music-video shelf: wide 16:9 thumbnails; tapping plays the shelf into the fullscreen player. */
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun BrowseVideoRow(title: String, videos: List<com.qqmusictv.data.model.Song>, playerVm: PlayerViewModel, boundary: ShelfBoundary) {
     Column(Modifier.fillMaxWidth()) {
@@ -408,7 +410,9 @@ private fun BrowseVideoRow(title: String, videos: List<com.qqmusictv.data.model.
                     .then(if (isLast) Modifier.focusRequester(boundary.lastReq) else Modifier)
                     .focusProperties {
                         if (isFirst) boundary.prevLastReq?.let { up = it }
-                        if (isLast) boundary.nextFirstReq?.let { down = it }
+                        if (isLast) down = boundary.nextFirstReq ?: FocusRequester.Cancel
+                    } else if (boundary.nextFirstReq == null) Modifier.focusProperties {
+                        down = FocusRequester.Cancel
                     } else Modifier
                 Surface(
                     onClick = { playerVm.playAlbum(videos, idx) },
@@ -437,6 +441,7 @@ private fun BrowseVideoRow(title: String, videos: List<com.qqmusictv.data.model.
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun BrowseRow(
     title: String,
@@ -473,7 +478,9 @@ private fun BrowseRow(
                     .then(if (isLast) Modifier.focusRequester(boundary.lastReq) else Modifier)
                     .focusProperties {
                         if (isFirst) boundary.prevLastReq?.let { up = it }
-                        if (isLast) boundary.nextFirstReq?.let { down = it }
+                        if (isLast) down = boundary.nextFirstReq ?: FocusRequester.Cancel
+                    } else if (boundary.nextFirstReq == null) Modifier.focusProperties {
+                        down = FocusRequester.Cancel
                     } else Modifier
                 AlbumCard(album = album, size = 130, modifier = edgeModifier, onClick = {
                     when {

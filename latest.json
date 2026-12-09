@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.0",
-  "versionCode": 12,
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.2.0/Melo-v0.2.0-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.2.0",
-  "notes": "Melo v0.3.0 (Stage 1)：\n1. 升级 Kotlin 2.2.21、KSP 2.2.21-2.0.5、Hilt 2.57.2、Compose BOM 2025.12.01 及 Lifecycle/Navigation/Activity 至最新兼容稳定版（保留 Media3 1.4.1 与 armeabi-v7a FFmpeg 解码器二进制对齐）；\n2. 修复网易云扫码登录：切换桌面端 interface.music.163.com + type=3 新接口并补全设备指纹，显式提示风控引导；\n3. 优化全局流畅度：二维码改后台线程生成并隔离倒计时重绘、缩短页面过渡耗时、网易云首页改为并发加载与 3 分钟缓存。"
+  "versionName": "0.3.1",
+  "versionCode": 13,
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.1/Melo-v0.3.1-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.1",
+  "notes": "Melo v0.3.1：\n1. 彻底移除启动开屏动画（QQ 音乐 / 网易云双模式即点即进）；\n2. 歌词聚焦上移至第二行并增加底部留白，去除 60fps 逐字 SpanStyle 分配卡顿；\n3. 修复网易云歌词翻译（lv=-1 + ±800ms 容差），并在设置与播放器菜单新增「自动开启歌词翻译」开关；\n4. 浏览页新增网易云「每日推荐」「私人 FM」并去重，修复底部方向键卡死；\n5. 资料库全面打通 QQ + 网易云双源共存（歌单/专辑/艺人/歌曲，单源上限 100 首保护 192MB 内存）；\n6. 同步更新最新 Apple Music tvOS 26 Liquid Glass 图标与 TV 横幅。"
 }

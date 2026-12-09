@@ -72,8 +72,12 @@ class LibraryViewModel @Inject constructor(
     private val artistsAdapter   = moshi.adapter<List<Artist>>(Types.newParameterizedType(List::class.java, Artist::class.java))
     private val songsAdapter     = moshi.adapter<List<Song>>(Types.newParameterizedType(List::class.java, Song::class.java))
 
-    /** Single source of truth for account availability: the QQ cookie, not the legacy token. */
-    private fun accountKey(): String = if (qqCookies.hasLogin()) "qq" else ""
+    /** Unified account key: QQ cookie and/or NetEase login unlock the dual-source Library. */
+    private fun accountKey(): String {
+        val qq = if (qqCookies.hasLogin()) "qq" else ""
+        val ncm = if (com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) "ncm_${com.qqmusictv.data.netease.NeteaseEngine.storedUid()}" else ""
+        return listOf(qq, ncm).filter { it.isNotEmpty() }.joinToString("+")
+    }
 
     private val refreshPolicy = LibraryRefreshPolicy()
     private var activeSection = LibrarySection.Songs
@@ -89,7 +93,9 @@ class LibraryViewModel @Inject constructor(
         _state.update { it.copy(hasMut = loadedAccount.isNotEmpty()) }
         // Lightweight account listener only. No cache parsing or network during app startup.
         viewModelScope.launch {
-            qqCookies.accountChanges.map { accountKey() }.distinctUntilChanged().collect { account ->
+            kotlinx.coroutines.flow.combine(qqCookies.accountChanges, com.qqmusictv.data.netease.NeteaseEngine.accountRevision) { _, _ ->
+                accountKey()
+            }.distinctUntilChanged().collect { account ->
                 if (account != loadedAccount) {
                     resetAccount(account)
                     if (visible) selectSection(activeSection)

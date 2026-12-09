@@ -53,16 +53,22 @@ internal fun PlayerBubbleMenu(visibility: MutableTransitionState<Boolean>, onDis
 
 @Composable
 internal fun LyricsOptionsButton(hidden: Boolean, expanded: Boolean, onExpandedChange: (Boolean)->Unit,
-    onToggleLyrics: ()->Unit, visualScale: Float=1f) {
+    onToggleLyrics: ()->Unit, showTranslation: Boolean = true, onToggleTranslation: () -> Unit = {}, visualScale: Float=1f) {
     val visibility=remember {MutableTransitionState(false)}
     visibility.targetState=expanded
     val firstFocus=remember {FocusRequester()}
+    val english = com.qqmusictv.i18n.AppLanguage.code == "en"
     Box(Modifier.size(36.dp)) {
         PlayerAccessoryButton(Glyph.LYRICS,tr(R.string.msg_140),selected=false,visualScale=visualScale,
             onContextMenu={onExpandedChange(true)}) {onExpandedChange(!expanded)}
         PlayerBubbleMenu(visibility,onDismiss={onExpandedChange(false)},initialFocus=firstFocus) {
             NpMenuItem(if(hidden) tr(R.string.msg_141) else tr(R.string.msg_142),Modifier.focusRequester(firstFocus),
                 icon=Glyph.LYRICS,iconAlpha=if(hidden) 1f else 0.5f) {onExpandedChange(false);onToggleLyrics()}
+            NpMenuItem(
+                if (english) (if (showTranslation) "Hide Translation" else "Show Translation")
+                else (if (showTranslation) "关闭歌词翻译" else "开启歌词翻译"),
+                icon = Glyph.LYRICS, iconAlpha = if (showTranslation) 1f else 0.45f,
+            ) { onExpandedChange(false); onToggleTranslation() }
         }
     }
 }

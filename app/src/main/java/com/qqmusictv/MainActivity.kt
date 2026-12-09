@@ -45,9 +45,7 @@ class MainActivity : ComponentActivity() {
         com.qqmusictv.ui.theme.AppPalette.load(applicationContext)
         setContent {
             com.qqmusictv.ui.components.LargeScreenGate(onAccessChanged = ::updateWindowAccess) {
-                com.qqmusictv.ui.components.StartupHost { ready ->
-                    com.qqmusictv.ui.theme.ProvideTvFontWeights { AppShell(onStartupReady = ready) }
-                }
+                com.qqmusictv.ui.theme.ProvideTvFontWeights { AppShell() }
             }
         }
     }

@@ -247,7 +247,7 @@ internal fun rememberSmoothProgressMs(reportedMs: Long, isPlaying: Boolean, enab
 }
 
 /** How many lines of already-sung context stay above the active line after a scroll. */
-private const val LYRIC_LEAD_LINES = 2
+private const val LYRIC_LEAD_LINES = 1
 /** Scroll once the active line gets this close to the bottom of the viewport. */
 private const val LYRIC_BOTTOM_MARGIN_PX = 40
 
@@ -265,6 +265,7 @@ internal fun LyricsPanel(
     playFocus: FocusRequester? = null,
     fontScale: Float = 1f,
     autoReturnMs: Long = 7000L,
+    showTranslation: Boolean = true,
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -348,7 +349,7 @@ internal fun LyricsPanel(
             val viewportH = info.viewportEndOffset - info.viewportStartOffset
             val itemCentre = activeItem.offset + activeItem.size / 2
             // Sit the active line high — around the album-art midline (~30% down), not centre.
-            val delta = (itemCentre - viewportH * 0.30f)
+            val delta = (itemCentre - viewportH * 0.22f)
             if (kotlin.math.abs(delta) > 8f) lyricScrollMotion.scrollBy(listState, delta)
         }
     }
@@ -413,7 +414,7 @@ internal fun LyricsPanel(
                 ev.key == Key.DirectionUp && ev.type == KeyEventType.KeyDown &&
                     listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
             },
-        contentPadding = PaddingValues(top = 32.dp, bottom = 120.dp, end = focusOverflow),
+        contentPadding = PaddingValues(top = 32.dp, bottom = 340.dp, end = focusOverflow),
         verticalArrangement = Arrangement.spacedBy(36.dp * (fontScale / 1.25f)),
     ) {
         // Key MUST be unique: two synced lines can share a startMs (a blank + first line both at 0ms
@@ -467,6 +468,7 @@ internal fun LyricsPanel(
                     isPast = isPast,
                     progress = progressProvider,
                     fontScale = fontScale,
+                    showTranslation = showTranslation,
                     focusRequester = if (isActive) activeLineFocus else null,
                     onSeek = { onSeek(line.startMs) },
                 )
@@ -500,23 +502,11 @@ private fun WordWipeLine(
                     index < activeIdx -> {
                         addStyle(SpanStyle(color = sungColor), start, end)
                     }
-                    // 逐字点亮：当前词内部按字符位置做子插值，形成从左到右的卡拉OK式擦除。
-                    // 单字词退化为原有的整词插值，行为不变。
+                    // 整词渐变高亮，避免 60fps 逐字分配 SpanStyle 造成 ARMv7 GC 卡顿
                     index == activeIdx && live -> {
                         val wordFraction = ((progressMs - word.startMs).toFloat() /
                             (word.endMs - word.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                        val wordLen = word.text.length
-                        if (wordLen <= 1) {
-                            addStyle(SpanStyle(color = androidx.compose.ui.graphics.lerp(unsungColor, sungColor, wordFraction)), start, end)
-                        } else {
-                            for (i in 0 until wordLen) {
-                                val charFraction = (wordFraction * wordLen - i).coerceIn(0f, 1f)
-                                addStyle(
-                                    SpanStyle(color = androidx.compose.ui.graphics.lerp(unsungColor, sungColor, charFraction)),
-                                    start + i, start + i + 1
-                                )
-                            }
-                        }
+                        addStyle(SpanStyle(color = androidx.compose.ui.graphics.lerp(unsungColor, sungColor, wordFraction)), start, end)
                     }
                     else -> {
                         addStyle(SpanStyle(color = unsungColor), start, end)
@@ -541,6 +531,7 @@ internal fun LyricLineRow(
     progress: () -> Long,
     onSeek: () -> Unit,
     fontScale: Float = 1f,
+    showTranslation: Boolean = true,
     focusRequester: FocusRequester? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -594,7 +585,7 @@ internal fun LyricLineRow(
                     Text(text = AnnotatedString(line.text), style = style)
                 }
 
-                val bg = line.background
+                val bg = if (showTranslation) line.background else null
                 if (bg != null && bg.text.isNotEmpty()) {
                     Spacer(Modifier.height(2.dp))
                     val bgProgress = progressMs + 300L  // -300ms early start

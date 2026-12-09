@@ -160,6 +160,7 @@ data class PlayerState(
     val lyricsScale: Float = 1.0f,
     /** Rounded (true) vs square (false) album-art corners. */
     val artworkRounded: Boolean = true,
+    val showLyricTranslation: Boolean = true,
     /** Accessibility: freeze/minimise background motion. */
     val reduceMotion: Boolean = false,
     /** Low Power Mode: cheaper background rendering (also forces motion art off). */
@@ -883,6 +884,7 @@ class PlayerViewModel @Inject constructor(
             orbSpeed = prefs.getFloat("orb_speed", 1.0f),
             lyricsScale = prefs.getFloat("lyrics_scale", 1.0f),
             artworkRounded = prefs.getBoolean("artwork_rounded", true),
+            showLyricTranslation = prefs.getBoolean("show_lyric_translation", true),
             reduceMotion = false,
             lowPowerMode = false,
             volumeLeveling = prefs.getBoolean("volume_leveling", false),
@@ -1091,7 +1093,7 @@ class PlayerViewModel @Inject constructor(
             val motionArt = prefs.getBoolean("motion_art", false)
             com.qqmusictv.media.GainProcessor.enabled = prefs.getBoolean("volume_leveling", false)
             _state.update { it.copy(currentSong = song, song = song, queue = queue, queueIndex = idx, isFullStream = full, beatIntensity = beat, crossfadeEnabled = crossfade, screensaverTimeoutMin = screensaverMin, backgroundPlayEnabled = bgPlay, nowPlayingBackground = npBg, screensaverKeepBackground = keepBg, showNowPlayingInfo = npInfo, motionArtworkEnabled = motionArt,
-                orbSpeed = prefs.getFloat("orb_speed", 1.0f), lyricsScale = prefs.getFloat("lyrics_scale", 1.0f), artworkRounded = prefs.getBoolean("artwork_rounded", true), reduceMotion = false, lowPowerMode = false, volumeLeveling = prefs.getBoolean("volume_leveling", false), progressMs = posMs) }
+                orbSpeed = prefs.getFloat("orb_speed", 1.0f), lyricsScale = prefs.getFloat("lyrics_scale", 1.0f), artworkRounded = prefs.getBoolean("artwork_rounded", true), showLyricTranslation = prefs.getBoolean("show_lyric_translation", true), reduceMotion = false, lowPowerMode = false, volumeLeveling = prefs.getBoolean("volume_leveling", false), progressMs = posMs) }
             if (song == null) return@launch
             // A restored music video must go to the video player, NOT the audio stream — otherwise
             // it hits /api/stream, 404s ("No playable asset"), and gets skipped as if unavailable.
@@ -1370,6 +1372,12 @@ class PlayerViewModel @Inject constructor(
         val next = !_state.value.artworkRounded
         _state.update { it.copy(artworkRounded = next) }
         prefs.edit { putBoolean("artwork_rounded", next) }
+    }
+
+    fun toggleLyricTranslation() {
+        val next = !_state.value.showLyricTranslation
+        _state.update { it.copy(showLyricTranslation = next) }
+        prefs.edit { putBoolean("show_lyric_translation", next) }
     }
 
     fun toggleVolumeLeveling() {

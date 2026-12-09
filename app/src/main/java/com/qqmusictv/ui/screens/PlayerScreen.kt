@@ -294,6 +294,8 @@ fun NowPlayingScreen(
                                 FadeVisibility(chromeVisible, durationMs = PlayerMotionDurationMs) {
                                     LyricsOptionsButton(lyricsHidden,showLyricsMenu,{showLyricsMenu=it},
                                         onToggleLyrics={lyricsHidden=!lyricsHidden;navVm.closeQueuePanel()},
+                                        showTranslation=state.showLyricTranslation,
+                                        onToggleTranslation={playerVm.toggleLyricTranslation()},
                                         visualScale=UnderCoverVisualScale)
                                 }
                             }
@@ -341,6 +343,7 @@ fun NowPlayingScreen(
                                     lyrics = state.lyrics, progressState = smoothProgress, offsetMs = state.avLyricsMs,
                                     onSeek = { playerVm.player.seekTo(it) }, playFocus = playFocus,
                                     fontScale = state.lyricsScale,
+                                    showTranslation = state.showLyricTranslation,
                                 )
                                 else if (panel == "empty" && !state.isLoading) EmptyLyrics(song.id, state.lyricsScale, emptyPanelIsCurrent && emptyLyricsNoticeVisible(state,currentLyricsState), centered=centeredControls)
                                 }

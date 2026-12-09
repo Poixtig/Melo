@@ -20,7 +20,8 @@ internal data class SettingsPlaybackUiState(
     val volumeLeveling: Boolean, val backgroundPlayEnabled: Boolean, val fluidQuality: FluidQuality,
     val lyricsScale: Float, val motionArtworkEnabled: Boolean, val artworkRounded: Boolean,
     val avSyncAuto: Boolean, val avOutputLabel: String, val avOnBluetooth: Boolean,
+    val showLyricTranslation: Boolean,
 )
 internal fun PlayerState.settingsUiState() = SettingsPlaybackUiState(volumeLeveling,
     backgroundPlayEnabled,fluidQuality,lyricsScale,motionArtworkEnabled,artworkRounded,
-    avSyncAuto,avOutputLabel,avOnBluetooth)
+    avSyncAuto,avOutputLabel,avOnBluetooth,showLyricTranslation)

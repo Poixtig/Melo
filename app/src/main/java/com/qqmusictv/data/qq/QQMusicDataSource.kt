@@ -99,10 +99,12 @@ class QQMusicDataSource @Inject constructor(
     }
 
     suspend fun album(id: String): Result<AlbumDto> = runCatching {
+        if (id.startsWith("ncm_al_")) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.albumDetail(id).first
         toAlbumDto(api.albumDetail(id).info)
     }
 
     suspend fun albumTracks(id: String): Result<List<SongDto>> = runCatching {
+        if (id.startsWith("ncm_al_")) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.albumDetail(id).second
         api.albumDetail(id).songs.map(::toSongDto)
     }
 
@@ -111,14 +113,20 @@ class QQMusicDataSource @Inject constructor(
     }
 
     suspend fun artist(id: String): Result<ArtistDto> = runCatching {
+        if (id.startsWith("ncm_ar_")) {
+            val f = com.qqmusictv.data.netease.NeteaseEngine.artistDetail(id)
+            return@runCatching ArtistDto(f.id, f.name, f.artworkUrl)
+        }
         toArtistDto(api.singerDetail(id).info)
     }
 
     suspend fun artistAlbums(id: String): Result<List<AlbumDto>> = runCatching {
+        if (id.startsWith("ncm_ar_")) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.artistDetail(id).albums
         api.singerAlbums(id).map(::toAlbumDto)
     }
 
     suspend fun artistFull(id: String): Result<ArtistFullDto> = runCatching {
+        if (id.startsWith("ncm_ar_")) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.artistDetail(id)
         val detail = api.singerDetail(id)
         val albums = api.singerAlbums(id, 20)
         val topSongs = api.singerSongs(id, detail.info.name)
@@ -163,63 +171,71 @@ class QQMusicDataSource @Inject constructor(
         }
     }.getOrDefault(emptyList())
 
+    @Volatile private var qqBrowseCache: Pair<Long, List<HomeSection>>? = null
+
     suspend fun browse(): List<HomeSection> = runCatching {
         if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.browse()
-        android.util.Log.d("QQBrowse", "browse() start")
-        buildList {
-            val charts = CHART_IDS.mapNotNull { (id, label) ->
+        val now = System.currentTimeMillis()
+        qqBrowseCache?.let { (ts, cached) -> if (now - ts < 180_000L && cached.isNotEmpty()) return@runCatching cached }
+        android.util.Log.d("QQBrowse", "browse() parallel start")
+        val sections = coroutineScope {
+            val chartsDef = async {
+                CHART_IDS.map { (id, label) ->
+                    async {
+                        runCatching {
+                            val chart = api.chart(id, 30)
+                            val cover = chart.cover ?: chart.songs.firstOrNull()?.albumMid?.let { QQImages.album(it) }
+                            toChartAlbum(id, chart.name.ifEmpty { label }, cover)
+                        }.getOrNull()
+                    }
+                }.mapNotNull { it.await() }
+            }
+            val recDef = async { runCatching { api.recommendPlaylists(20).map { toPlaylistAlbum(it) } }.getOrDefault(emptyList()) }
+            val genreDefs = GENRES.take(6).map { (id, name) ->
+                name to async { runCatching { api.recommendPlaylists(20, id).map { toPlaylistAlbum(it) } }.getOrDefault(emptyList()) }
+            }
+            val guessDef = async {
+                val guessSongs = mutableListOf<com.qqmusictv.data.qq.QQSong>()
                 runCatching {
-                    val chart = api.chart(id, 30)
-                    val cover = chart.cover ?: chart.songs.firstOrNull()?.albumMid?.let { QQImages.album(it) }
-                    toChartAlbum(id, chart.name.ifEmpty { label }, cover)
-                }.getOrNull()
-            }
-            if (charts.isNotEmpty()) add(HomeSection("排行榜", charts))
-            // Each section gets its own runCatching so one failed API never kills the whole feed.
-            runCatching {
-                val albums = api.recommendPlaylists(20).map { toPlaylistAlbum(it) }
-                if (albums.isNotEmpty()) add(HomeSection("推荐歌单", albums))
-            }
-            GENRES.take(6).forEach { (id, name) ->
-                runCatching {
-                    val albums = api.recommendPlaylists(20, id).map { toPlaylistAlbum(it) }
-                    if (albums.isNotEmpty()) add(HomeSection(name, albums))
-                }
-            }
-            // ── 个性化推荐 ──
-            // 猜你喜欢：登录态 guessLikeSongs（QQ 硬上限约 5 首），不够就用雷达推荐补足
-            val guessSongs = mutableListOf<com.qqmusictv.data.qq.QQSong>()
-            runCatching {
-                val fromGuess = api.guessLikeSongs(100)
-                if (fromGuess.isNotEmpty()) guessSongs.addAll(fromGuess)
-                // guessLikeSongs 接口硬上限约 5 首，不够的话用雷达推荐翻页补足到 ~50 首
-                if (guessSongs.size < 15) {
-                    for (page in 1..4) {
-                        val radar = api.radarSongs(page = page, limit = 30)
-                        if (radar.isEmpty()) break
-                        guessSongs.addAll(radar)
+                    val fromGuess = api.guessLikeSongs(100)
+                    if (fromGuess.isNotEmpty()) guessSongs.addAll(fromGuess)
+                    if (guessSongs.size < 15) {
+                        for (page in 1..3) {
+                            val radar = api.radarSongs(page = page, limit = 30)
+                            if (radar.isEmpty()) break
+                            guessSongs.addAll(radar)
+                        }
                     }
                 }
+                guessSongs.distinctBy { it.mid }
             }
-            val guessDistinct = guessSongs.distinctBy { it.mid }
-            android.util.Log.d("QQBrowse", "猜你喜欢: ${guessDistinct.size} 首")
-            if (guessDistinct.isNotEmpty()) {
-                add(HomeSection("猜你喜欢", videos = guessDistinct.map(::toSongDto)))
+            val dailyDef = async {
+                val dailySongs = mutableListOf<com.qqmusictv.data.qq.QQSong>()
+                runCatching {
+                    val t5 = async { runCatching { api.newSongRecommend(type = 5, limit = 50) }.getOrDefault(emptyList()) }
+                    val t1 = async { runCatching { api.newSongRecommend(type = 1, limit = 30) }.getOrDefault(emptyList()) }
+                    val t2 = async { runCatching { api.newSongRecommend(type = 2, limit = 30) }.getOrDefault(emptyList()) }
+                    dailySongs.addAll(t5.await()); dailySongs.addAll(t1.await()); dailySongs.addAll(t2.await())
+                }
+                dailySongs.distinctBy { it.mid }
             }
-            // 每日30首：多 type 组合拿更多
-            val dailySongs = mutableListOf<com.qqmusictv.data.qq.QQSong>()
-            runCatching {
-                // type 5=全部, 1=华语, 2=欧美 — 三波合并去重
-                dailySongs.addAll(api.newSongRecommend(type = 5, limit = 50))
-                dailySongs.addAll(api.newSongRecommend(type = 1, limit = 30))
-                dailySongs.addAll(api.newSongRecommend(type = 2, limit = 30))
-            }
-            val dailyDistinct = dailySongs.distinctBy { it.mid }
-            android.util.Log.d("QQBrowse", "每日30首: ${dailyDistinct.size} 首")
-            if (dailyDistinct.isNotEmpty()) {
-                add(HomeSection("每日30首", videos = dailyDistinct.map(::toSongDto)))
+            buildList {
+                val charts = chartsDef.await()
+                if (charts.isNotEmpty()) add(HomeSection("排行榜", charts))
+                val rec = recDef.await()
+                if (rec.isNotEmpty()) add(HomeSection("推荐歌单", rec))
+                genreDefs.forEach { (name, def) ->
+                    val albums = def.await()
+                    if (albums.isNotEmpty()) add(HomeSection(name, albums))
+                }
+                val guessDistinct = guessDef.await()
+                if (guessDistinct.isNotEmpty()) add(HomeSection("猜你喜欢", videos = guessDistinct.map(::toSongDto)))
+                val dailyDistinct = dailyDef.await()
+                if (dailyDistinct.isNotEmpty()) add(HomeSection("每日30首", videos = dailyDistinct.map(::toSongDto)))
             }
         }
+        if (sections.isNotEmpty()) qqBrowseCache = System.currentTimeMillis() to sections
+        sections
     }.getOrDefault(emptyList())
 
     suspend fun genreContent(id: String): List<Pair<String, List<AlbumDto>>> = runCatching {
@@ -267,19 +283,37 @@ class QQMusicDataSource @Inject constructor(
         GENRES.map { (id, name) -> GenreDto(id, name) }
     )
 
-    // ── Library ───────────────────────────────────────────────────────────
+    // ── Library (Unified QQ + NetEase, active source first, capped for 192MB heap) ─
     suspend fun librarySongs(): Result<LibrarySongsResponse> = runCatching {
-        LibrarySongsResponse(api.favoriteSongs(cookies.uin()).map(::toSongDto), songsNewestFirst = false)
+        coroutineScope {
+            val qqDef = if (cookies.hasLogin()) async { runCatching { api.favoriteSongs(cookies.uin(), 100).map(::toSongDto) }.getOrDefault(emptyList()) } else null
+            val ncmDef = if (com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) async { com.qqmusictv.data.netease.NeteaseEngine.likedSongs(100) } else null
+            val qq = qqDef?.await().orEmpty()
+            val ncm = ncmDef?.await().orEmpty()
+            val merged = if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) ncm + qq else qq + ncm
+            LibrarySongsResponse(merged.distinctBy { it.id }, songsNewestFirst = false)
+        }
     }
 
-    suspend fun libraryAlbums(): Result<LibraryAlbumsResponse> = Result.success(LibraryAlbumsResponse())
+    suspend fun libraryAlbums(): Result<LibraryAlbumsResponse> = runCatching {
+        val ncm = if (com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) com.qqmusictv.data.netease.NeteaseEngine.subscribedAlbums(60) else emptyList()
+        LibraryAlbumsResponse(ncm)
+    }
 
     suspend fun libraryPlaylists(): Result<LibraryPlaylistsResponse> = runCatching {
-        if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) return@runCatching LibraryPlaylistsResponse(com.qqmusictv.data.netease.NeteaseEngine.userPlaylists())
-        LibraryPlaylistsResponse(api.userPlaylists(cookies.uin()).map { toPlaylistDto(it, "p.") })
+        coroutineScope {
+            val qqDef = if (cookies.hasLogin()) async { runCatching { api.userPlaylists(cookies.uin()).map { toPlaylistDto(it, "p.") } }.getOrDefault(emptyList()) } else null
+            val ncmDef = if (com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) async { com.qqmusictv.data.netease.NeteaseEngine.userPlaylists() } else null
+            val qq = qqDef?.await().orEmpty()
+            val ncm = ncmDef?.await().orEmpty()
+            val merged = if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) ncm + qq else qq + ncm
+            LibraryPlaylistsResponse(merged.distinctBy { it.id })
+        }
     }
 
-    suspend fun libraryArtists(): Result<List<ArtistDto>> = Result.success(emptyList())
+    suspend fun libraryArtists(): Result<List<ArtistDto>> = runCatching {
+        if (com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) com.qqmusictv.data.netease.NeteaseEngine.subscribedArtists(60) else emptyList()
+    }
 
     suspend fun playlistTracks(id: String): Result<LibrarySongsResponse> = runCatching {
         val raw = id.removePrefix("pl.").removePrefix("p.")
@@ -291,7 +325,11 @@ class QQMusicDataSource @Inject constructor(
         LibrarySongsResponse(songs.map(::toSongDto))
     }
 
-    suspend fun addToLibrary(id: String, type: String): Result<Unit> = Result.success(Unit)
+    suspend fun addToLibrary(id: String, type: String): Result<Unit> = runCatching {
+        if (id.startsWith("ncm_")) {
+            check(com.qqmusictv.data.netease.NeteaseEngine.likeSong(id, true)) { "NetEase like failed" }
+        }
+    }
 
     suspend fun addToPlaylist(playlistId: String, songId: String, type: String = "songs"): Result<Unit> =
         Result.success(Unit)

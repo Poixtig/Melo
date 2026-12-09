@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.qqmusictv.data.appPrefs
 import com.qqmusictv.data.network.AlbumDto
+import com.qqmusictv.data.network.ArtistDto
+import com.qqmusictv.data.network.ArtistFullDto
 import com.qqmusictv.data.network.HomeSection
 import com.qqmusictv.data.network.LyricBackground
 import com.qqmusictv.data.network.LyricLine
@@ -55,6 +57,8 @@ object NeteaseEngine {
 
     @Volatile private var homeCache: Pair<Long, List<Pair<String, List<AlbumDto>>>>? = null
     @Volatile private var browseCache: Pair<Long, List<HomeSection>>? = null
+    private val _accountRevision = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val accountRevision: kotlinx.coroutines.flow.StateFlow<Long> = _accountRevision
 
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -106,6 +110,7 @@ object NeteaseEngine {
         prefs()?.edit {
             remove("ncm_cookie"); remove("ncm_uid"); remove("ncm_nickname"); remove("ncm_vip"); remove("ncm_refreshed_ms")
         }
+        _accountRevision.value++
     }
 
     private fun cookieHeader(override: String? = null): String {
@@ -186,6 +191,7 @@ object NeteaseEngine {
                         putString("ncm_cookie", cookie); putString("ncm_uid", uid.toString())
                         putString("ncm_nickname", nick); putString("ncm_vip", vip); putLong("ncm_refreshed_ms", System.currentTimeMillis())
                     }
+                    _accountRevision.value++
                     NcmAccount(true, uid.toString(), nick, vip)
                 } else NcmAccount(false)
             }
@@ -211,22 +217,11 @@ object NeteaseEngine {
         homeCache?.let { (ts, cached) -> if (now - ts < CACHE_TTL_MS && cached.isNotEmpty()) return@withContext cached }
         coroutineScope {
             val refreshJob = async { refreshTokenIfNeeded() }
-            val mineDef = if (isLoggedIn()) async { userPlaylists() } else null
-            val recDef = async { personalizedPlaylists(30) }
+            val recDef = async { personalizedPlaylists(20) }
             refreshJob.await()
-
+            val recAll = recDef.await().distinctBy { it.id }
             val sections = ArrayList<Pair<String, List<AlbumDto>>>()
-            val seenIds = HashSet<String>()
-            val mineRaw = mineDef?.await().orEmpty()
-            if (mineRaw.isNotEmpty()) {
-                val mine = mineRaw.map { pl ->
-                    AlbumDto(id = pl.id, title = pl.name, artistName = pl.curatorName ?: "网易云", artworkUrl = pl.artworkUrl, artworkBgColor = null, releaseDate = null, editorialNotes = pl.description)
-                }.filter { seenIds.add(it.id) }
-                if (mine.isNotEmpty()) sections.add("我的网易云歌单" to mine)
-            }
-            val recAll = recDef.await().filter { seenIds.add(it.id) }
-            if (recAll.isNotEmpty()) sections.add("网易云精选推荐" to recAll.take(15))
-            if (recAll.size > 15) sections.add("猜你喜欢歌单" to recAll.drop(15))
+            if (recAll.isNotEmpty()) sections.add("网易云精选推荐" to recAll.take(18))
             if (sections.isNotEmpty()) homeCache = System.currentTimeMillis() to sections
             sections
         }
@@ -236,18 +231,186 @@ object NeteaseEngine {
         val now = System.currentTimeMillis()
         browseCache?.let { (ts, cached) -> if (now - ts < CACHE_TTL_MS && cached.isNotEmpty()) return@withContext cached }
         coroutineScope {
+            val dailyDef = async { dailyRecommendSongs() }
+            val fmDef = async { personalFmSongs() }
             val chartsDef = async { toplistPlaylists() }
-            val recDef = async { personalizedPlaylists(30) }
-            val seenIds = HashSet<String>()
+            val recDef = async { personalizedPlaylists(20) }
             val out = ArrayList<HomeSection>()
+            val daily = dailyDef.await()
+            if (daily.isNotEmpty()) out.add(HomeSection("每日推荐", videos = daily))
+            val fm = fmDef.await()
+            if (fm.isNotEmpty()) out.add(HomeSection("私人 FM", videos = fm))
+            val seenIds = HashSet<String>()
             val charts = chartsDef.await().filter { seenIds.add(it.id) }
             if (charts.isNotEmpty()) out.add(HomeSection("网易云排行榜", charts))
             val rec = recDef.await().filter { seenIds.add(it.id) }
-            if (rec.isNotEmpty()) out.add(HomeSection("推荐歌单", rec.take(15)))
-            if (rec.size > 15) out.add(HomeSection("更多精选", rec.drop(15)))
+            if (rec.isNotEmpty()) out.add(HomeSection("精选歌单", rec.take(18)))
             if (out.isNotEmpty()) browseCache = System.currentTimeMillis() to out
             out
         }
+    }
+
+    private suspend fun dailyRecommendSongs(): List<SongDto> = withContext(Dispatchers.IO) {
+        if (isLoggedIn()) {
+            val logged = runCatching {
+                http.newCall(post("https://music.163.com/api/v3/discovery/recommend/songs", emptyMap())).execute().use { r ->
+                    val arr = JSONObject(r.body?.string().orEmpty()).optJSONObject("data")?.optJSONArray("dailySongs") ?: return@use emptyList()
+                    (0 until arr.length()).mapNotNull { parseSong(arr.optJSONObject(it)) }
+                }
+            }.getOrDefault(emptyList())
+            if (logged.isNotEmpty()) return@withContext logged
+        }
+        runCatching {
+            http.newCall(get("https://music.163.com/api/personalized/newsong?limit=20")).execute().use { r ->
+                val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("result") ?: return@use emptyList()
+                (0 until arr.length()).mapNotNull { i ->
+                    val item = arr.optJSONObject(i) ?: return@mapNotNull null
+                    parseSong(item.optJSONObject("song") ?: item)
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private suspend fun personalFmSongs(): List<SongDto> = withContext(Dispatchers.IO) {
+        if (!isLoggedIn()) return@withContext emptyList()
+        runCatching {
+            http.newCall(get("https://music.163.com/api/v1/radio/get")).execute().use { r ->
+                val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("data") ?: return@use emptyList()
+                (0 until arr.length()).mapNotNull { parseSong(arr.optJSONObject(it)) }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun likedSongs(limit: Int = 100): List<SongDto> = withContext(Dispatchers.IO) {
+        val uid = storedUid(); if (uid.isBlank()) return@withContext emptyList()
+        runCatching {
+            val ids = ArrayList<Long>()
+            http.newCall(post("https://music.163.com/api/v1/user/likelist", mapOf("uid" to uid))).execute().use { r ->
+                val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("ids") ?: return@use
+                for (i in 0 until minOf(arr.length(), limit)) {
+                    val tid = arr.optLong(i, 0L); if (tid > 0L) ids.add(tid)
+                }
+            }
+            if (ids.isEmpty()) return@runCatching emptyList()
+            val cArr = JSONArray(); ids.forEach { cArr.put(JSONObject().put("id", it)) }
+            http.newCall(post("https://music.163.com/api/v3/song/detail", mapOf("c" to cArr.toString()))).execute().use { r ->
+                val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("songs") ?: return@use emptyList()
+                (0 until arr.length()).mapNotNull { parseSong(arr.optJSONObject(it)) }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun subscribedAlbums(limit: Int = 60): List<AlbumDto> = withContext(Dispatchers.IO) {
+        if (!isLoggedIn()) return@withContext emptyList()
+        runCatching {
+            http.newCall(post("https://music.163.com/api/album/sublist", mapOf("limit" to limit.toString(), "offset" to "0"))).execute().use { r ->
+                val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("data") ?: return@use emptyList()
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val id = o.optLong("id", 0L); if (id <= 0L) return@mapNotNull null
+                    val ar = o.optJSONArray("artists")
+                    val artist = if (ar != null && ar.length() > 0) (0 until ar.length()).mapNotNull { ar.optJSONObject(it)?.optString("name") }.filter { it.isNotBlank() }.joinToString(" / ") else "未知歌手"
+                    AlbumDto(
+                        id = "ncm_al_$id",
+                        title = o.optString("name").ifBlank { "未知专辑" },
+                        artistName = artist,
+                        artworkUrl = o.optString("picUrl").replace("http://", "https://").takeIf { it.isNotBlank() },
+                        artworkBgColor = null,
+                        releaseDate = null,
+                        trackCount = o.optInt("size", 0),
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun subscribedArtists(limit: Int = 60): List<ArtistDto> = withContext(Dispatchers.IO) {
+        if (!isLoggedIn()) return@withContext emptyList()
+        runCatching {
+            http.newCall(post("https://music.163.com/api/artist/sublist", mapOf("limit" to limit.toString(), "offset" to "0"))).execute().use { r ->
+                val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("data") ?: return@use emptyList()
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val id = o.optLong("id", 0L); if (id <= 0L) return@mapNotNull null
+                    ArtistDto(
+                        id = "ncm_ar_$id",
+                        name = o.optString("name").ifBlank { "未知艺人" },
+                        artworkUrl = (o.optString("picUrl").ifBlank { o.optString("img1v1Url") }).replace("http://", "https://").takeIf { it.isNotBlank() },
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun albumDetail(rawId: String): Pair<AlbumDto, List<SongDto>> = withContext(Dispatchers.IO) {
+        val aid = rawId.removePrefix("ncm_al_")
+        val fallback = AlbumDto("ncm_al_$aid", "网易云专辑", "未知歌手", null, null, null)
+        runCatching {
+            http.newCall(get("https://music.163.com/api/v1/album/$aid")).execute().use { r ->
+                val j = JSONObject(r.body?.string().orEmpty())
+                val o = j.optJSONObject("album")
+                val meta = if (o != null) {
+                    val ar = o.optJSONArray("artists")
+                    val artist = if (ar != null && ar.length() > 0) (0 until ar.length()).mapNotNull { ar.optJSONObject(it)?.optString("name") }.filter { it.isNotBlank() }.joinToString(" / ") else "未知歌手"
+                    AlbumDto("ncm_al_$aid", o.optString("name").ifBlank { "网易云专辑" }, artist,
+                        o.optString("picUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, null, null,
+                        trackCount = o.optInt("size", 0), editorialNotes = o.optString("description").takeIf { it.isNotBlank() })
+                } else fallback
+                val arr = j.optJSONArray("songs")
+                val songs = if (arr != null) (0 until arr.length()).mapNotNull { parseSong(arr.optJSONObject(it)) } else emptyList()
+                meta to songs
+            }
+        }.getOrDefault(fallback to emptyList())
+    }
+
+    suspend fun artistDetail(rawId: String): ArtistFullDto = withContext(Dispatchers.IO) {
+        val aid = rawId.removePrefix("ncm_ar_")
+        coroutineScope {
+            val detailDef = async {
+                runCatching {
+                    http.newCall(get("https://music.163.com/api/v1/artist/$aid")).execute().use { r ->
+                        JSONObject(r.body?.string().orEmpty())
+                    }
+                }.getOrNull()
+            }
+            val albumsDef = async {
+                runCatching {
+                    http.newCall(get("https://music.163.com/api/artist/albums/$aid?limit=20")).execute().use { r ->
+                        val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("hotAlbums") ?: return@use emptyList()
+                        (0 until arr.length()).mapNotNull { i ->
+                            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                            val id = o.optLong("id", 0L); if (id <= 0L) return@mapNotNull null
+                            AlbumDto("ncm_al_$id", o.optString("name"), o.optJSONObject("artist")?.optString("name").orEmpty(),
+                                o.optString("picUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, null, null)
+                        }
+                    }
+                }.getOrDefault(emptyList())
+            }
+            val j = detailDef.await()
+            val art = j?.optJSONObject("artist")
+            val hot = j?.optJSONArray("hotSongs")
+            val topSongs = if (hot != null) (0 until hot.length()).mapNotNull { parseSong(hot.optJSONObject(it)) } else emptyList()
+            val albums = albumsDef.await()
+            ArtistFullDto(
+                id = "ncm_ar_$aid",
+                name = art?.optString("name").orEmpty().ifBlank { "网易云艺人" },
+                artworkUrl = art?.optString("picUrl")?.replace("http://", "https://")?.takeIf { it.isNotBlank() },
+                editorialNotes = art?.optString("briefDesc")?.takeIf { it.isNotBlank() },
+                topSongs = topSongs,
+                latestRelease = albums.firstOrNull(),
+                albums = albums,
+            )
+        }
+    }
+
+    suspend fun likeSong(rawSongId: String, like: Boolean = true): Boolean = withContext(Dispatchers.IO) {
+        if (!isLoggedIn()) return@withContext false
+        val sid = rawSongId.removePrefix("ncm_")
+        runCatching {
+            http.newCall(post("https://music.163.com/api/song/like", mapOf("trackId" to sid, "like" to like.toString()))).execute().use { r ->
+                JSONObject(r.body?.string().orEmpty()).optInt("code", -1) == 200
+            }
+        }.getOrDefault(false)
     }
 
     suspend fun userPlaylists(): List<PlaylistDto> = withContext(Dispatchers.IO) {
@@ -356,7 +519,7 @@ object NeteaseEngine {
     suspend fun lyrics(rawSongId: String): List<LyricLine> = withContext(Dispatchers.IO) {
         val numId = rawSongId.removePrefix("ncm_")
         runCatching {
-            http.newCall(get("https://music.163.com/api/song/lyric?id=$numId&lv=1&kv=1&tv=-1")).execute().use { r ->
+            http.newCall(get("https://music.163.com/api/song/lyric?id=$numId&lv=-1&kv=-1&tv=-1")).execute().use { r ->
                 val j = JSONObject(r.body?.string().orEmpty())
                 parseBilingual(j.optJSONObject("lrc")?.optString("lyric").orEmpty(), j.optJSONObject("tlyric")?.optString("lyric"))
             }
@@ -389,15 +552,10 @@ object NeteaseEngine {
         val transMap = parseMap(transLrc).toMap()
         return mainList.mapIndexed { i, (t, text) ->
             val end = mainList.getOrNull(i + 1)?.first ?: (t + 5_000L)
-            val transText = transMap[t] ?: transMap.entries.minByOrNull { kotlin.math.abs(it.key - t) }?.takeIf { kotlin.math.abs(it.key - t) <= 400L }?.value
+            val transText = transMap[t] ?: transMap.entries.minByOrNull { kotlin.math.abs(it.key - t) }?.takeIf { kotlin.math.abs(it.key - t) <= 800L }?.value
             val bg = if (!transText.isNullOrBlank()) LyricBackground(startMs = t, endMs = end, text = transText) else null
-            val tokens = if (text.any { it.isWhitespace() }) text.split(Regex("""\s+""")).filter { it.isNotEmpty() } else text.map { it.toString() }
-            val slice = ((end - t).coerceAtLeast(1L)) / tokens.size.coerceAtLeast(1)
-            val words = tokens.mapIndexed { idx, tok ->
-                val ws = t + idx * slice
-                LyricWord(startMs = ws, endMs = if (idx == tokens.lastIndex) end else ws + slice, text = tok)
-            }
-            LyricLine(startMs = t, endMs = end, text = text, words = words, background = bg)
+            // 普通 LRC 无真实逐字时间戳，保留行级高亮避免 60fps 伪逐字重绘卡顿
+            LyricLine(startMs = t, endMs = end, text = text, words = emptyList(), background = bg)
         }
     }
 
