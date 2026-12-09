@@ -82,7 +82,9 @@ class AppUpdates(
         val code = j.optInt("versionCode", 0)
         val url = j.optString("apkUrl").ifBlank { j.optString("downloadUrl") }
         val notes = j.optString("releaseNotes").ifBlank { j.optString("notes") }
-        require(ver.isNotBlank() && code > 0 && url.startsWith("https://"))
+        val isTrustedHost = url.startsWith("https://github.com/Poixtig/Melo/releases/download/") ||
+            url.startsWith("https://objects.githubusercontent.com/")
+        require(ver.isNotBlank() && code > 0 && isTrustedHost && url.endsWith(".apk"))
         return UpdateInfo(
             version = ver,
             code = code,

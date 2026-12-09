@@ -1,8 +1,8 @@
 {
-  "versionName": "0.3.7",
-  "versionCode": 19,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.7/Melo-v0.3.7-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.7/Melo-v0.3.7-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.7",
-  "notes": "Melo v0.3.7（tvOS 26 规范深度适配）：\n1. 10-Foot 客厅远距排版升级：将全站 46 处低于 12sp 的微小字号统一抬升至 12sp 底线，3 米观影距离下角标、歌词辅助信息与队列标签清晰可读；\n2. 遵循 Liquid Glass 背景约束与 HDR 护眼校准：告别纯黑 #000000 / 纯白 #FFFFFF 底色，改用深邃曜石底（#0B0C10）与柔白亮色（#F2F3F7 / #F0F0F5），彻底消除 Mini LED HDR 刺眼眩光；\n3. 设置 > 外观 新增「减弱动态效果（Reduce Motion）」无障碍开关。"
+  "versionName": "0.3.8",
+  "versionCode": 20,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.8/Melo-v0.3.8-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.8/Melo-v0.3.8-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.8",
+  "notes": "Melo v0.3.8（安全加固）：\n1. OTA 更新器新增严格官方 HTTPS 域名白名单校验（仅放行 github.com/Poixtig/Melo 与 objects.githubusercontent.com 官方 .apk 安装包），防止第三方加速镜像篡改下载地址。"
 }
