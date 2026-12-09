@@ -344,7 +344,7 @@ object NeteaseEngine {
 
     suspend fun albumDetail(rawId: String): Pair<AlbumDto, List<SongDto>> = withContext(Dispatchers.IO) {
         val aid = rawId.removePrefix("ncm_al_")
-        val fallback = AlbumDto("ncm_al_$aid", "网易云专辑", "未知歌手", null, null, null)
+        val fallback = AlbumDto("ncm_al_$aid", "网易云专辑", "未知歌手", null, artworkBgColor = null, releaseDate = null)
         runCatching {
             http.newCall(get("https://music.163.com/api/v1/album/$aid")).execute().use { r ->
                 val j = JSONObject(r.body?.string().orEmpty())
@@ -353,7 +353,7 @@ object NeteaseEngine {
                     val ar = o.optJSONArray("artists")
                     val artist = if (ar != null && ar.length() > 0) (0 until ar.length()).mapNotNull { ar.optJSONObject(it)?.optString("name") }.filter { it.isNotBlank() }.joinToString(" / ") else "未知歌手"
                     AlbumDto("ncm_al_$aid", o.optString("name").ifBlank { "网易云专辑" }, artist,
-                        o.optString("picUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, null, null,
+                        o.optString("picUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, artworkBgColor = null, releaseDate = null,
                         trackCount = o.optInt("size", 0), editorialNotes = o.optString("description").takeIf { it.isNotBlank() })
                 } else fallback
                 val arr = j.optJSONArray("songs")
@@ -381,7 +381,7 @@ object NeteaseEngine {
                             val o = arr.optJSONObject(i) ?: return@mapNotNull null
                             val id = o.optLong("id", 0L); if (id <= 0L) return@mapNotNull null
                             AlbumDto("ncm_al_$id", o.optString("name"), o.optJSONObject("artist")?.optString("name").orEmpty(),
-                                o.optString("picUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, null, null)
+                                o.optString("picUrl").replace("http://", "https://").takeIf { it.isNotBlank() }, artworkBgColor = null, releaseDate = null)
                         }
                     }
                 }.getOrDefault(emptyList())
