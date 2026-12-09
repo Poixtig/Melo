@@ -535,11 +535,11 @@ object NeteaseEngine {
             .replace("&quot;", "\"")
             .replace("&amp;", "&")
             // 统一中英文弯单引号/全角撇号为半角 ASCII 撇号，防止 Android 中文系统按全角字宽渲染导致 Can't 裂开
-            .replace('‘', ''')
-            .replace('’', ''')
-            .replace('′', ''')
-            .replace('＇', ''')
-            .replace('ʼ', ''')
+            .replace('‘', '\'')
+            .replace('’', '\'')
+            .replace('′', '\'')
+            .replace('＇', '\'')
+            .replace('ʼ', '\'')
         val hasCjk = s.any { it in '一'..'鿿' || it in '぀'..'ヿ' || it in '가'..'힯' }
         if (!hasCjk) {
             s = s.replace('“', '"')
