@@ -286,10 +286,10 @@ class QQMusicDataSource @Inject constructor(
     // ── Library (Unified QQ + NetEase, active source first, capped for 192MB heap) ─
     suspend fun librarySongs(): Result<LibrarySongsResponse> = runCatching {
         coroutineScope {
-            val qqDef = if (cookies.hasLogin()) async { runCatching { api.favoriteSongs(cookies.uin(), 100).map(::toSongDto) }.getOrDefault(emptyList()) } else null
-            val ncmDef = if (com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) async { com.qqmusictv.data.netease.NeteaseEngine.likedSongs(100) } else null
-            val qq = qqDef?.await().orEmpty()
-            val ncm = ncmDef?.await().orEmpty()
+            val qqDef = async { if (cookies.hasLogin()) runCatching { api.favoriteSongs(cookies.uin(), 100).map(::toSongDto) }.getOrDefault(emptyList()) else emptyList() }
+            val ncmDef = async { if (com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) com.qqmusictv.data.netease.NeteaseEngine.likedSongs(100) else emptyList() }
+            val qq = qqDef.await()
+            val ncm = ncmDef.await()
             val merged = if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) ncm + qq else qq + ncm
             LibrarySongsResponse(merged.distinctBy { it.id }, songsNewestFirst = false)
         }
@@ -302,10 +302,10 @@ class QQMusicDataSource @Inject constructor(
 
     suspend fun libraryPlaylists(): Result<LibraryPlaylistsResponse> = runCatching {
         coroutineScope {
-            val qqDef = if (cookies.hasLogin()) async { runCatching { api.userPlaylists(cookies.uin()).map { toPlaylistDto(it, "p.") } }.getOrDefault(emptyList()) } else null
-            val ncmDef = if (com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) async { com.qqmusictv.data.netease.NeteaseEngine.userPlaylists() } else null
-            val qq = qqDef?.await().orEmpty()
-            val ncm = ncmDef?.await().orEmpty()
+            val qqDef = async { if (cookies.hasLogin()) runCatching { api.userPlaylists(cookies.uin()).map { toPlaylistDto(it, "p.") } }.getOrDefault(emptyList()) else emptyList() }
+            val ncmDef = async { if (com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) com.qqmusictv.data.netease.NeteaseEngine.userPlaylists() else emptyList() }
+            val qq = qqDef.await()
+            val ncm = ncmDef.await()
             val merged = if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) ncm + qq else qq + ncm
             LibraryPlaylistsResponse(merged.distinctBy { it.id })
         }
