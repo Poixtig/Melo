@@ -15,6 +15,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import com.qqmusictv.ui.viewmodel.stationPresentation
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -166,11 +169,115 @@ fun NowPlayingScreen(
     LaunchedEffect(chromeVisible) { navVm.setPlayerChromeVisible(chromeVisible) }
     // Transient queue closes first; the shell then returns to the exact source entry.
 
+    // 沉浸态遥控器手势状态：双击左右切歌，长按左右连续快进/后退
+    var pendingTapDir by remember { mutableIntStateOf(0) }
+    var pendingTapJob by remember { mutableStateOf<Job?>(null) }
+    var seekJob by remember { mutableStateOf<Job?>(null) }
+    var isHoldingSeek by remember { mutableStateOf(false) }
+    var seekDir by remember { mutableIntStateOf(0) }
+    var seekPreviewMs by remember { mutableLongStateOf(0L) }
+    var seekDeltaMs by remember { mutableLongStateOf(0L) }
+    var gestureToastText by remember { mutableStateOf<String?>(null) }
+    var gestureToastJob by remember { mutableStateOf<Job?>(null) }
+
+    fun showGestureToast(text: String) {
+        gestureToastJob?.cancel()
+        gestureToastText = text
+        gestureToastJob = scope.launch {
+            delay(1400L)
+            gestureToastText = null
+        }
+    }
+
+    DisposableEffect(active, chromeVisible, song?.id) {
+        onDispose {
+            pendingTapJob?.cancel()
+            pendingTapJob = null
+            pendingTapDir = 0
+            seekJob?.cancel()
+            seekJob = null
+            isHoldingSeek = false
+            seekDir = 0
+        }
+    }
+
     // Background-only GLES2 integration; the approved foreground layout stays in place.
     BoxWithConstraints(
         modifier.fillMaxSize().background(Color.Black)
             // The wake-up gate belongs only to the player, never to the floating tabs.
             .onPreviewKeyEvent { event ->
+                val isHorizontal = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
+                if (active && !chromeVisible && song != null && !showSongDestinations && !showLyricsMenu && isHorizontal) {
+                    val dir = if (event.key == Key.DirectionRight) 1 else -1
+                    val duration = song.durationMs.takeIf { it > 0L } ?: 0L
+                    when (event.type) {
+                        KeyEventType.KeyDown -> {
+                            if (event.nativeKeyEvent.repeatCount == 0) {
+                                seekJob?.cancel()
+                                seekJob = scope.launch {
+                                    delay(340L)
+                                    pendingTapJob?.cancel()
+                                    pendingTapJob = null
+                                    pendingTapDir = 0
+                                    if (duration > 0L) {
+                                        isHoldingSeek = true
+                                        seekDir = dir
+                                        val startMs = smoothProgress.value.coerceIn(0L, duration)
+                                        var targetMs = startMs
+                                        var heldMs = 0L
+                                        while (true) {
+                                            val step = if (heldMs >= 2_000L) 10_000L else 5_000L
+                                            targetMs = (targetMs + dir * step).coerceIn(0L, duration)
+                                            seekPreviewMs = targetMs
+                                            seekDeltaMs = targetMs - startMs
+                                            delay(180L)
+                                            heldMs += 180L
+                                        }
+                                    }
+                                }
+                            }
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEventType.KeyUp -> {
+                            seekJob?.cancel()
+                            seekJob = null
+                            if (isHoldingSeek) {
+                                val commitMs = seekPreviewMs
+                                isHoldingSeek = false
+                                seekDir = 0
+                                if (duration > 0L) playerVm.player.seekTo(commitMs)
+                                return@onPreviewKeyEvent true
+                            }
+                            if (pendingTapDir == dir) {
+                                pendingTapJob?.cancel()
+                                pendingTapJob = null
+                                pendingTapDir = 0
+                                val en = com.qqmusictv.i18n.AppLanguage.code == "en"
+                                if (dir == 1) {
+                                    playerVm.next()
+                                    showGestureToast(if (en) "Next track" else "下一首")
+                                } else {
+                                    playerVm.prev()
+                                    showGestureToast(if (en) "Previous track" else "上一首")
+                                }
+                            } else {
+                                pendingTapJob?.cancel()
+                                pendingTapDir = dir
+                                pendingTapJob = scope.launch {
+                                    delay(260L)
+                                    if (pendingTapDir == dir && !isHoldingSeek) {
+                                        pendingTapDir = 0
+                                        chromeVisible = true
+                                        navVm.setPlayerChromeVisible(true)
+                                        lastInteractionMs = System.currentTimeMillis()
+                                    }
+                                }
+                            }
+                            return@onPreviewKeyEvent true
+                        }
+                        else -> return@onPreviewKeyEvent true
+                    }
+                }
                 if(navVm.consumePlayerWakeKey(event.nativeKeyEvent)) true
                 else {
                     if(event.type==KeyEventType.KeyDown && isNavKey(event.key)) {
@@ -359,6 +466,102 @@ fun NowPlayingScreen(
             (state.userQueue.firstOrNull() ?: state.queue.getOrNull(state.queueIndex + 1))?.title, song.id, visible = chromeVisible,
         )
         }
+        // 沉浸态手势反馈 HUD（快进/后退进度条或双击切歌轻提示）
+        if (isHoldingSeek && song != null && song.durationMs > 0L) {
+            ImmersiveSeekHud(
+                previewMs = seekPreviewMs,
+                durationMs = song.durationMs,
+                deltaMs = seekDeltaMs,
+                forward = seekDir >= 0,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp),
+            )
+        } else if (gestureToastText != null) {
+            ImmersiveGesturePill(
+                text = gestureToastText!!,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp),
+            )
+        }
+    }
+}
+
+private fun formatGestureTime(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(java.util.Locale.ROOT, totalSec / 60L, totalSec % 60L)
+}
+
+@Composable
+private fun ImmersiveSeekHud(
+    previewMs: Long,
+    durationMs: Long,
+    deltaMs: Long,
+    forward: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val pillShape = RoundedCornerShape(22.dp)
+    val fraction = (previewMs.toFloat() / durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+    val deltaSec = deltaMs / 1000L
+    val deltaLabel = if (deltaSec >= 0) "+${deltaSec}s" else "${deltaSec}s"
+    Column(
+        modifier = modifier
+            .widthIn(min = 280.dp, max = 360.dp)
+            .clip(pillShape)
+            .background(com.qqmusictv.ui.theme.MeloGlass.toastScrim, pillShape)
+            .background(com.qqmusictv.ui.theme.MeloGlass.toastGlassFill, pillShape)
+            .border(1.dp, com.qqmusictv.ui.theme.MeloGlass.toastGlassRim, pillShape)
+            .padding(horizontal = 22.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(if (forward) "»" else "«", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFA243C))
+            Text(
+                "${formatGestureTime(previewMs)} / ${formatGestureTime(durationMs)}",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+            )
+            Text(
+                deltaLabel,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xCCFFFFFF),
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color(0x38FFFFFF))
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(fraction)
+                    .fillMaxHeight()
+                    .background(Color.White, RoundedCornerShape(50))
+            )
+        }
+    }
+}
+
+@Composable
+private fun ImmersiveGesturePill(text: String, modifier: Modifier = Modifier) {
+    val pillShape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .clip(pillShape)
+            .background(com.qqmusictv.ui.theme.MeloGlass.toastScrim, pillShape)
+            .background(com.qqmusictv.ui.theme.MeloGlass.toastGlassFill, pillShape)
+            .border(1.dp, com.qqmusictv.ui.theme.MeloGlass.toastGlassRim, pillShape)
+            .padding(horizontal = 22.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        com.qqmusictv.ui.components.Icon(Glyph.PLAY, size = 14.dp, color = Color(0xFFFA243C))
+        Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 

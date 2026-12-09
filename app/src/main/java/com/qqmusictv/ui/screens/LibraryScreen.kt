@@ -14,6 +14,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import com.qqmusictv.ui.navigation.ReturnLazyColumn as LazyColumn
@@ -266,18 +267,20 @@ private fun SectionSidebar(selected: LibrarySection, onReturnToTab: (() -> Unit)
             .fillMaxHeight()
             .width(sidebarWidth)
             .onGloballyPositioned { sidebarTopInRoot = it.boundsInRoot().top }
-            .background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012))),
+            .background(com.qqmusictv.ui.theme.AppPalette.background),
     ) {
-        // 选中指示器画在所有行下面：一整个滑块在两个分类之间移动，而不是各行各自切换底色。
+        // 选中指示器画在所有行下面：Apple Music 柔光玻璃滑块。
         if (indicatorPlaced) {
+            val pillShape = RoundedCornerShape(14.dp)
             Box(
                 Modifier
                     .offset(y = with(density) { indicatorTop.value.toDp() })
                     .padding(end = 16.dp)
                     .fillMaxWidth()
                     .height(with(density) { indicatorHeight.value.toDp() })
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x33FA243C)),
+                    .clip(pillShape)
+                    .background(com.qqmusictv.ui.theme.MeloGlass.sidebarSelectedFill(), pillShape)
+                    .border(1.dp, com.qqmusictv.ui.theme.MeloGlass.sidebarSelectedRim(), pillShape),
             )
         }
         Column(
@@ -298,11 +301,11 @@ private fun SectionSidebar(selected: LibrarySection, onReturnToTab: (() -> Unit)
                 val isSel = s == selected
                 Surface(
                     onClick = { onSelect(s) },
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        // 选中底色由外层滑动指示器绘制，行本身保持透明才能透出它。
+                        // 选中底色由外层柔光玻璃滑块绘制，聚焦态保持柔和玻璃提亮。
                         containerColor = Color.Transparent,
-                        focusedContainerColor = if (isSel) Color(0x4DFA243C) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)),
+                        focusedContainerColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0x28FFFFFF)),
                     ),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
                     // The first content row goes straight Up to tabs; keep sort reachable from the sidebar.

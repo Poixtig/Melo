@@ -81,16 +81,18 @@ internal fun BoxScope.NextUpToast(progressState: androidx.compose.runtime.State<
         tween(if (motion.enabled) motion.enterMs else 0), label = "nextToast")
     val title = shownTitle ?: lastTitle
     if (alpha <= 0.01f || title == null) return
-    val pillShape = RoundedCornerShape(18.dp)
+    val pillShape = RoundedCornerShape(22.dp)
     Row(
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(end = 32.dp, bottom = 44.dp)
-            .widthIn(max = 340.dp)
+            .widthIn(max = 360.dp)
             .graphicsLayer { this.alpha = alpha }
-            .background(Color(0xD91C1C1E), pillShape)
-            .border(1.dp, Color(0x28FFFFFF), pillShape)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .clip(pillShape)
+            .background(com.qqmusictv.ui.theme.MeloGlass.toastScrim, pillShape)
+            .background(com.qqmusictv.ui.theme.MeloGlass.toastGlassFill, pillShape)
+            .border(1.dp, com.qqmusictv.ui.theme.MeloGlass.toastGlassRim, pillShape)
+            .padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

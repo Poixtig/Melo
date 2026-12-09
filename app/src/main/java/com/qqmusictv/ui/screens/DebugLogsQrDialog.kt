@@ -6,13 +6,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -27,9 +27,10 @@ import androidx.tv.material3.*
 import com.qqmusictv.ui.components.ContentActionShape
 import com.qqmusictv.ui.components.TouchSurface
 import com.qqmusictv.ui.theme.AppPalette
+import com.qqmusictv.ui.theme.MeloGlass
 import com.qqmusictv.util.QrCode
 
-/** tvOS Apple Music 风格诊断二维码弹窗（支持 /report 与 /debug.zip）。 */
+/** Apple Music Liquid Glass 风格诊断二维码弹窗（支持 /debug.zip 与 /report）。 */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun DebugLogsQrDialog(
@@ -43,10 +44,7 @@ internal fun DebugLogsQrDialog(
     val qrMatrix = remember(url) { if (url.isNotBlank()) QrCode.encode(url) else null }
     val closeFocus = remember { FocusRequester() }
     val dialogShape = RoundedCornerShape(24.dp)
-    val surfaceColor = AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xF21C1C1E))
-    val rimColor = AppPalette.adaptive(Color(0x1A000000), Color(0x24FFFFFF))
-    val focusedBg = AppPalette.adaptive(Color(0xFF1D1D1F), Color.White)
-    val focusedInk = AppPalette.adaptive(Color.White, Color.Black)
+    var closeFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         runCatching { closeFocus.requestFocus() }
@@ -59,8 +57,9 @@ internal fun DebugLogsQrDialog(
         Box(
             Modifier
                 .width(460.dp)
-                .background(surfaceColor, dialogShape)
-                .border(1.dp, rimColor, dialogShape)
+                .clip(dialogShape)
+                .background(MeloGlass.dialogFill(), dialogShape)
+                .border(1.dp, MeloGlass.dialogRim(), dialogShape)
         ) {
             Column(
                 Modifier
@@ -70,7 +69,7 @@ internal fun DebugLogsQrDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    title ?: tx("诊断日志", "Diagnostic logs"),
+                    title ?: tx("诊断报告", "Diagnostic report"),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7))
@@ -116,8 +115,13 @@ internal fun DebugLogsQrDialog(
                 Text(
                     tx("请确保手机和电视在同一局域网", "Make sure phone and TV are on the same Wi-Fi"),
                     fontSize = 12.sp,
-                    color = AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFF8E8E93))
+                    color = Color(0xFF8E8E93)
                 )
+
+                val btnFill = if (closeFocused) MeloGlass.buttonFocusedFill() else MeloGlass.buttonUnfocusedFill()
+                val btnRim = if (closeFocused) MeloGlass.buttonFocusedRim() else MeloGlass.buttonUnfocusedRim()
+                val btnInk = if (closeFocused) Color.White else AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFE5E5EA))
+                val noBorder = Border(BorderStroke(0.dp, Color.Transparent))
 
                 TouchSurface(
                     onClick = onDismiss,
@@ -125,23 +129,33 @@ internal fun DebugLogsQrDialog(
                         .padding(top = 6.dp)
                         .width(180.dp)
                         .height(48.dp)
-                        .focusRequester(closeFocus),
+                        .focusRequester(closeFocus)
+                        .onFocusChanged { closeFocused = it.isFocused },
                     shape = ClickableSurfaceDefaults.shape(ContentActionShape),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = AppPalette.adaptive(Color(0xFFE5E5EA), Color(0xFF2C2C2E)),
-                        focusedContainerColor = focusedBg,
-                        contentColor = AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFE5E5EA)),
-                        focusedContentColor = focusedInk,
+                        containerColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        pressedContainerColor = Color.Transparent,
+                        contentColor = btnInk,
+                        focusedContentColor = btnInk,
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = Border.None,
-                        focusedBorder = Border(BorderStroke(1.5.dp, focusedBg.copy(alpha = 0.35f)), inset = 2.dp, shape = ContentActionShape),
+                        border = noBorder,
+                        focusedBorder = noBorder,
+                        pressedBorder = noBorder,
                     ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
                     glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
                 ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(tx("关闭", "Close"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(ContentActionShape)
+                            .background(btnFill, ContentActionShape)
+                            .border(1.dp, btnRim, ContentActionShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(tx("关闭", "Close"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = btnInk)
                     }
                 }
             }

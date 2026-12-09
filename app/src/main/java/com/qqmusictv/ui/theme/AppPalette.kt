@@ -17,11 +17,11 @@ object AppPalette {
         context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putBoolean("dark", enabled).apply()
     }
     fun adaptive(light: Color, dark: Color): Color = if (isDark) dark else light
-    val background get() = adaptive(Color.White, Color(0xFF101012))
+    val background get() = adaptive(Color.White, Color(0xFF000000))
     val primary get() = adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7))
-    val secondary get() = adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8))
-    val surface get() = adaptive(Color(0xFFF5F5F7), Color(0xFF222225))
-    val selected get() = adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))
+    val secondary get() = adaptive(Color(0xFF6E6E73), Color(0xFFAEAEB2))
+    val surface get() = adaptive(Color(0xFFF5F5F7), Color(0xFF161618))
+    val selected get() = adaptive(Color(0xFFE8E8ED), Color(0xFF28282C))
     val accent = Color(0xFFFA243C)
     fun contentOn(background: Color): Color = if (background.luminance() < 0.4f) Color.White else Color(0xFF1D1D1F)
 }

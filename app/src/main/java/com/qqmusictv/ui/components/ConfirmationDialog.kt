@@ -11,8 +11,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -20,8 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
 import com.qqmusictv.ui.theme.AppPalette
+import com.qqmusictv.ui.theme.MeloGlass
 
-/** Unified tvOS Apple Music confirmation modal: frosted dark surface, subtle rim, white focused pill CTAs. */
+/** Unified Apple Music Liquid Glass confirmation modal: frosted dark surface, specular rim, soft-glow glass CTAs. */
 @Composable
 internal fun ConfirmationDialog(
     title: String,
@@ -34,14 +37,13 @@ internal fun ConfirmationDialog(
 ) {
     val initialFocus = remember { FocusRequester() }
     val dialogShape = RoundedCornerShape(24.dp)
-    val surfaceColor = AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xF21C1C1E))
-    val rimColor = AppPalette.adaptive(Color(0x1A000000), Color(0x24FFFFFF))
-    val cancelBg = AppPalette.adaptive(Color(0xFFE5E5EA), Color(0xFF2C2C2E))
+    val isDanger = confirmColor == AppPalette.accent || confirmColor == Color(0xFFB22222) || confirmColor == Color(0xFFFA243C)
     MotionDialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.menuInitialFocus(initialFocus).width(440.dp).testTag("confirmationDialog")
-                .background(surfaceColor, dialogShape)
-                .border(1.dp, rimColor, dialogShape)
+                .clip(dialogShape)
+                .background(MeloGlass.dialogFill(), dialogShape)
+                .border(1.dp, MeloGlass.dialogRim(), dialogShape)
                 .padding(horizontal = 32.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -52,15 +54,13 @@ internal fun ConfirmationDialog(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 ConfirmationButton(
                     label = tr(R.string.msg_298),
-                    unfocusedBg = cancelBg,
-                    unfocusedInk = AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFE5E5EA)),
+                    isDanger = false,
                     modifier = Modifier.weight(1f).then(if (!focusConfirm) Modifier.focusRequester(initialFocus) else Modifier),
                     onClick = onDismiss,
                 )
                 ConfirmationButton(
                     label = confirmLabel,
-                    unfocusedBg = confirmColor,
-                    unfocusedInk = Color.White,
+                    isDanger = isDanger,
                     modifier = Modifier.weight(1f).then(if (focusConfirm) Modifier.focusRequester(initialFocus) else Modifier),
                     onClick = onConfirm,
                 )
@@ -78,32 +78,59 @@ internal fun ExitAppDialog(onDismiss: () -> Unit, onExit: () -> Unit) {
 @Composable
 private fun ConfirmationButton(
     label: String,
-    unfocusedBg: Color,
-    unfocusedInk: Color,
+    isDanger: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val focusedBg = AppPalette.adaptive(Color(0xFF1D1D1F), Color.White)
-    val focusedInk = AppPalette.adaptive(Color.White, Color.Black)
+    var focused by remember { mutableStateOf(false) }
+    val fill = when {
+        isDanger && focused -> MeloGlass.dangerFocusedFill()
+        isDanger -> MeloGlass.dangerUnfocusedFill()
+        focused -> MeloGlass.buttonFocusedFill()
+        else -> MeloGlass.buttonUnfocusedFill()
+    }
+    val rim = when {
+        isDanger && focused -> MeloGlass.dangerFocusedRim()
+        isDanger -> MeloGlass.dangerUnfocusedRim()
+        focused -> MeloGlass.buttonFocusedRim()
+        else -> MeloGlass.buttonUnfocusedRim()
+    }
+    val ink = when {
+        isDanger -> Color.White
+        focused -> Color.White
+        else -> AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFE5E5EA))
+    }
+    val noBorder = Border(BorderStroke(0.dp, Color.Transparent))
     TouchSurface(
         onClick = onClick,
-        modifier = modifier.height(50.dp),
+        modifier = modifier
+            .height(50.dp)
+            .onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(ContentActionShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = unfocusedBg,
-            focusedContainerColor = focusedBg,
-            contentColor = unfocusedInk,
-            focusedContentColor = focusedInk,
+            containerColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent,
+            pressedContainerColor = Color.Transparent,
+            contentColor = ink,
+            focusedContentColor = ink,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border.None,
-            focusedBorder = Border(BorderStroke(1.5.dp, focusedBg.copy(alpha = 0.35f)), inset = 2.dp, shape = ContentActionShape),
+            border = noBorder,
+            focusedBorder = noBorder,
+            pressedBorder = noBorder,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(ContentActionShape)
+                .background(fill, ContentActionShape)
+                .border(1.dp, rim, ContentActionShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ink)
         }
     }
 }

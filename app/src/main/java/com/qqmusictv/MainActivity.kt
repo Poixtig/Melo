@@ -97,7 +97,9 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!appWindowAllowed) return super.dispatchKeyEvent(event)
         if (navVm.consumePlayerWakeKey(event)) return true
-        if (event.action == KeyEvent.ACTION_DOWN && navVm.isOnNowPlaying) navVm.notePlayerInteraction()
+        val immersiveHorizontal = navVm.isOnNowPlaying && !navVm.playerChromeVisible.value &&
+            (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+        if (event.action == KeyEvent.ACTION_DOWN && navVm.isOnNowPlaying && !immersiveHorizontal) navVm.notePlayerInteraction()
         if (com.qqmusictv.ui.navigation.dispatchRemoteMenu(event, { super.dispatchKeyEvent(it) }) {
             if (navVm.isOnNowPlaying) navVm.toggleQueuePanel()
             else navVm.navigateToNowPlaying()

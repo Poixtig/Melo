@@ -1,8 +1,8 @@
 {
-  "versionName": "0.3.2",
-  "versionCode": 14,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.2/Melo-v0.3.2-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.2/Melo-v0.3.2-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.2",
-  "notes": "Melo v0.3.2：\n1. 换装新款白底黑音符图标及配套 16:9 横屏 TV Banner（设为默认，保留暗色/红色切换）；\n2. 全面对齐 tvOS Apple Music 视觉规范：全仓清零 55 处 QQ 绿并切换为 Apple Music 红与纯白焦点胶囊，重构所有弹窗为深色磨砂风格；\n3. 修复应用内 OTA 版本更新解析失败（兼容 apkUrl / downloadUrl）；\n4. 修复「导出日志（扫码下载）」logcat 管道死锁并增加打包加载状态，扩充 /report 诊断报告（内存、双源状态、播放配置与 logcat）；\n5. 修复退出弹窗残留「退出 QQ音乐？」文案为「退出 Melo？」；\n6. 移除设置页 2 秒高频后台轮询，并针对 32 位 192MB 内存机型动态优化 Coil 图片缓存上限；\n7. 修复英文歌词中弯引号/全角撇号被中文字体撑宽导致 Can't 等缩写间距裂开的问题；\n8. 修复播放页点击歌名/歌手及右侧歌词选项按钮时 PopupWindow 隐形锁死遥控器焦点的 Bug，并将菜单与曲末「下一首」浮层统一重构为 tvOS 深色磨砂风格；\n9. 优化正在播放页返回键逻辑（先收起顶栏与进度条进入沉浸态，再按返回退出）并修复返回资料库页时焦点丢失卡住的问题。"
+  "versionName": "0.3.3",
+  "versionCode": 15,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.3/Melo-v0.3.3-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.3/Melo-v0.3.3-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.3",
+  "notes": "Melo v0.3.3：\n1. 全面升级 Apple Music Liquid Glass 柔光玻璃视觉规范：暗色画布统一为纯黑 #000000，顶部导航胶囊、资料库侧边栏选中态、退出/更新/诊断弹窗按钮、设置列表与曲末「下一首」浮层全面采用半透明柔光玻璃 + 顶光细描边，彻底消除 Mini LED HDR 下的纯白过曝与割裂感；\n2. 新增正在播放页沉浸态遥控器快捷手势：双击右键切下一首、双击左键切上一首，长按左右键连续快进/后退并显示柔光玻璃进度条浮层；\n3. 从代码层面彻底移除「更换应用图标」及冗余旧图标资源，默认固定当前白底黑音符图标（保留桌面快捷方式兼容）；\n4. 从代码层面移除「开发者选项」，并将完整诊断日志包（melo_debug_*.zip，含崩溃、网络日志与 logcat）整合至「关于 -> 扫码导出诊断报告」；\n5. 修复流光背景在 120Hz 高刷电视上无节流渲染导致的 GPU QueueBuffer 超时掉帧问题。"
 }

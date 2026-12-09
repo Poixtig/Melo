@@ -9,19 +9,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.qqmusictv.ui.components.Glyph
+import com.qqmusictv.ui.theme.MeloGlass
 import com.qqmusictv.ui.viewmodel.PlaybackOrder
 
-/** Unified tvOS Apple Music frosted floating menu (uses Dialog instead of PopupWindow to avoid 0x0 invisible focus-trap on TV). */
+/** Unified Apple Music Liquid Glass floating menu (uses Dialog instead of PopupWindow to avoid 0x0 invisible focus-trap on TV). */
 @Composable
 internal fun PlayerBubbleMenu(
     visibility: MutableTransitionState<Boolean>,
@@ -46,8 +45,8 @@ internal fun PlayerBubbleMenu(
             modifier = Modifier
                 .width(300.dp)
                 .clip(shape)
-                .background(Color(0xF21C1C1E), shape)
-                .border(1.dp, Color(0x28FFFFFF), shape)
+                .background(MeloGlass.dialogFill(), shape)
+                .border(1.dp, MeloGlass.dialogRim(), shape)
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             content = content,

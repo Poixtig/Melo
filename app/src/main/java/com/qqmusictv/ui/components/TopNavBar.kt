@@ -152,16 +152,26 @@ fun TopNavBar(
             .background(glassCapsuleBg, shape)
             .border(1.dp, glassCapsuleRim, shape)
             .onGloballyPositioned { capsuleOrigin = it.positionInWindow() }) {
-            // A single white pill represents both keyboard focus and selection.
+            // Soft-glow Liquid Glass pill represents both keyboard focus and selection.
+            val pillFill = com.qqmusictv.ui.theme.MeloGlass.topNavPillFill()
+            val pillRim = com.qqmusictv.ui.theme.MeloGlass.topNavPillRim()
             Canvas(Modifier.matchParentSize()) {
                 if (selectedTarget != null && pillReady) {
                     val origin = Offset(pillX.value, pillY.value)
                     val pillSize = Size(pillWidth.value, pillHeight.value)
-                    drawRoundRect(com.qqmusictv.ui.theme.AppPalette.adaptive(Color.White, Color(0xFFF2F2F5)), topLeft = origin, size = pillSize,
-                        cornerRadius = CornerRadius(pillHeight.value / 2f))
+                    val corner = CornerRadius(pillHeight.value / 2f)
+                    drawRoundRect(brush = pillFill, topLeft = origin, size = pillSize, cornerRadius = corner)
+                    val rimStroke = 1.dp.toPx()
+                    drawRoundRect(
+                        brush = pillRim,
+                        topLeft = origin + Offset(rimStroke / 2f, rimStroke / 2f),
+                        size = Size((pillSize.width - rimStroke).coerceAtLeast(0f), (pillSize.height - rimStroke).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius((pillHeight.value - rimStroke) / 2f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(rimStroke),
+                    )
                     if (focusBorderAlpha.value > 0f) {
                         val stroke = 1.5.dp.toPx()
-                        drawRoundRect(Color.Black.copy(alpha = focusBorderAlpha.value),
+                        drawRoundRect(Color.White.copy(alpha = 0.55f * focusBorderAlpha.value),
                             topLeft = origin + Offset(stroke / 2f, stroke / 2f),
                             size = Size((pillSize.width - stroke).coerceAtLeast(0f), (pillSize.height - stroke).coerceAtLeast(0f)),
                             cornerRadius = CornerRadius((pillHeight.value - stroke) / 2f),
@@ -178,7 +188,7 @@ fun TopNavBar(
                             com.qqmusictv.ui.navigation.TabMotion.selectionDuration(initialState, targetState),
                             easing = com.qqmusictv.ui.navigation.TabMotion.easing) },
                         label = "tabInk:${tab.name}",
-                    ) { target -> if (target == tab) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF000000), Color(0xFF000000)) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFEDEDF0), Color(0xFFEDEDF0)) }
+                    ) { target -> if (target == tab) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF000000), Color(0xFFFFFFFF)) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFEDEDF0), Color(0xCCFFFFFF)) }
                     val glyph = when (tab) {
                         TopNavTab.NowPlaying -> Glyph.PLAY
                         TopNavTab.Browse -> Glyph.ALBUM

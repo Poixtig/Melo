@@ -140,14 +140,22 @@ internal class MacTextureView(context: Context, private val clock: MacClock, pri
         private var contextRestarts = 0
 
         private var choreographer: Choreographer? = null
+        private var lastRenderNs: Long = 0L
+        private val lowHeapFpsCap: Int = if (Runtime.getRuntime().maxMemory() <= 256L * 1024L * 1024L) 24 else 30
         private val vsyncFrame = Choreographer.FrameCallback { timestamp -> onVsync(timestamp) }
         private fun onVsync(timestamp: Long) {
             if (!stopping.get() && !closed && active) {
                 choreographer?.postFrameCallback(vsyncFrame)
-                render()
+                val targetFps = renderState.quality.fps.coerceIn(15, lowHeapFpsCap)
+                val minIntervalNs = (1_000_000_000L / targetFps) - 2_000_000L
+                if (lastRenderNs == 0L || (timestamp - lastRenderNs) >= minIntervalNs) {
+                    lastRenderNs = timestamp
+                    render()
+                }
             }
         }
         private val frame = Runnable {
+            lastRenderNs = 0L
             choreographer?.postFrameCallback(vsyncFrame)
             render()
         }

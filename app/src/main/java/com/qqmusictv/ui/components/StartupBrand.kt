@@ -99,7 +99,7 @@ fun StartupBrand(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.Center
         ) {
             Image(
-                painter = painterResource(R.mipmap.ic_launcher_dark),
+                painter = painterResource(R.mipmap.ic_launcher_white),
                 contentDescription = "Melo",
                 modifier = Modifier
                     .size(168.dp)

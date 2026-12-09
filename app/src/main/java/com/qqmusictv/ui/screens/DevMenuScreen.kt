@@ -9,11 +9,11 @@ import com.qqmusictv.ui.components.QQWebLoginDialog
 import com.qqmusictv.ui.components.pageHorizontalInset
 import com.qqmusictv.ui.components.qqCookieStore
 import com.qqmusictv.ui.components.ContentActionShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import com.qqmusictv.ui.navigation.ReturnLazyColumn as LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -23,18 +23,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
 import com.qqmusictv.ui.components.returnToTabOnUp
+import com.qqmusictv.ui.theme.AppPalette
+import com.qqmusictv.ui.theme.MeloGlass
 import com.qqmusictv.ui.viewmodel.DevMenuViewModel
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
 import kotlinx.coroutines.launch
@@ -61,7 +59,6 @@ fun DevMenuScreen(
     val pstate by remember(playerVm) {
         playerVm.state.map { it.settingsUiState() }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(playerVm.state.value.settingsUiState())
-    var showDev by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
     var showDebugLogsQr by remember { mutableStateOf(false) }
@@ -84,12 +81,6 @@ fun DevMenuScreen(
     LaunchedEffect(showQQWebLogin, confirmLogout) { qqLoggedIn = qqCookies.hasLogin() }
     LaunchedEffect(Unit) { vm.checkUpdates(); vm.refreshCacheUsage() }
 
-    // Live network activity — polled only while developer panel is expanded.
-    var netLogs by remember { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(showDev) {
-        while (showDev) { netLogs = vm.networkLogs(); kotlinx.coroutines.delay(1500) }
-    }
-
     var remote by remember { mutableStateOf(playerVm.remoteOverride()) }
     val remoteOrder = listOf(
         com.qqmusictv.data.OnboardingPreferences.REMOTE_AUTO,
@@ -110,263 +101,214 @@ fun DevMenuScreen(
     val returning = com.qqmusictv.ui.navigation.LocalNavigationReturn.current?.restoring == true
     LaunchedEffect(tabBarFocused, returning) { if (tabBarFocused && !returning) listState.animateScrollToItem(0) }
 
-    Box(modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012)))) {
+    Box(modifier.fillMaxSize().background(AppPalette.background)) {
         LazyColumn(
             state = listState,
             modifier = Modifier.align(Alignment.TopCenter).fillMaxSize(),
             contentPadding = PaddingValues(start = pageHorizontalInset, end = pageHorizontalInset, top = 100.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr(R.string.msg_182), fontSize = 32.sp, fontWeight = FontWeight.Bold,
-                                        color = com.qqmusictv.ui.theme.AppPalette.primary)
-                Text(tr(R.string.msg_183), fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-            }
-        }
-
-        item {
-            SettingsSection(tx("音乐源与账号", "Music source & accounts")) {
-                Stepper(
-                    tx("当前音乐源", "Active music source"),
-                    tx(activeSource.labelZh, activeSource.labelEn),
-                    tx("在 QQ 音乐与网易云音乐之间自由切换，切换后自动刷新歌单与推荐", "Switch between QQ Music and NetEase Cloud Music"),
-                    onDec = {
-                        val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
-                        activeSource = next; com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
-                    },
-                    onInc = {
-                        val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
-                        activeSource = next; com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
-                    }
-                )
-                SettingDivider()
-                ActionSettingRow(tx("QQ 音乐账号", "QQ Music account"), if (qqLoggedIn) tr(R.string.msg_368) else tr(R.string.msg_361), trailing = if (qqLoggedIn) tr(R.string.msg_366) else tr(R.string.msg_367)) { showQQWebLogin = true }
-                if (qqLoggedIn) {
-                    SettingDivider()
-                    ActionSettingRow(tx("退出 QQ 音乐登录", "Sign out QQ Music"), tx("清除本机保存的 QQ 音乐登录状态", "Remove the QQ Music sign-in saved on this TV"), danger = true) { confirmLogout = true }
-                }
-                SettingDivider()
-                ActionSettingRow(
-                    tx("网易云音乐账号", "NetEase Cloud Music account"),
-                    if (ncmLoggedIn) tx("已登录：$ncmNick（点击可切换账号）", "Signed in: $ncmNick") else tx("未登录，点击使用网易云 App 大屏扫码", "Not signed in; scan QR with NetEase App"),
-                    trailing = if (ncmLoggedIn) tx("已登录", "Signed in") else tx("扫码登录", "Scan QR"),
-                ) { showNeteaseQr = true }
-                if (ncmLoggedIn) {
-                    SettingDivider()
-                    ActionSettingRow(tx("退出网易云登录", "Sign out NetEase"), tx("清除本机保存的网易云登录凭证", "Remove saved NetEase credentials"), danger = true) {
-                        com.qqmusictv.data.netease.NeteaseEngine.logout(); ncmLoggedIn = false; ncmNick = ""; onDataRefresh()
-                    }
-                }
-            }
-        }
-
-        item {
-            Box(Modifier.returnToTabOnUp(onReturnToTab)) {
-                SettingsSection(tr(R.string.msg_186)) { LauncherIconSettings() }
-            }
-        }
-        item { LanguageSettingsSection() }
-        item {
-            SettingsSection(tx("外观", "Appearance")) {
-                val dark = com.qqmusictv.ui.theme.AppPalette.isDark
-                Stepper(tx("界面模式", "Appearance"), if (dark) tx("深色", "Dark") else tx("浅色", "Light"),
-                    tx("选择应用界面的显示模式", "Choose the app appearance"),
-                    { com.qqmusictv.ui.theme.AppPalette.setDark(ctx, false) },
-                    { com.qqmusictv.ui.theme.AppPalette.setDark(ctx, true) },
-                    decEnabled = dark, incEnabled = !dark)
-            }
-        }
-        item {
-            SettingsSection(tr(R.string.playback_section)) {
-                val qEntries = com.qqmusictv.data.netease.MeloAudioQuality.entries
-                val qIdx = qEntries.indexOf(audioQuality).coerceAtLeast(0)
-                Stepper(
-                    tx("音质偏好", "Audio quality"),
-                    tx(audioQuality.labelZh, audioQuality.labelEn),
-                    tx("优先按所选音质取链，账号无权限时自动平滑降级（切歌立即生效）", "Preferred streaming quality with automatic fallback"),
-                    onDec = {
-                        val next = qEntries[(qIdx - 1).coerceAtLeast(0)]
-                        audioQuality = next; com.qqmusictv.data.netease.NeteaseEngine.setAudioQuality(next)
-                        (ctx.applicationContext as? com.qqmusictv.QQMusicTvApp)?.webServer?.clearStreamCache()
-                    },
-                    onInc = {
-                        val next = qEntries[(qIdx + 1).coerceAtMost(qEntries.lastIndex)]
-                        audioQuality = next; com.qqmusictv.data.netease.NeteaseEngine.setAudioQuality(next)
-                        (ctx.applicationContext as? com.qqmusictv.QQMusicTvApp)?.webServer?.clearStreamCache()
-                    },
-                    decEnabled = qIdx > 0, incEnabled = qIdx < qEntries.lastIndex
-                )
-                SettingDivider()
-                Stepper(tr(R.string.msg_187), tr(R.string.msg_188).format(com.qqmusictv.i18n.AppLanguage.locale, state.crossfadeMs / 1000f),
-                    tr(R.string.msg_189), { vm.setCrossfade(com.qqmusictv.data.CrossfadePreferences.step(state.crossfadeMs, -1)) },
-                    { vm.setCrossfade(com.qqmusictv.data.CrossfadePreferences.step(state.crossfadeMs, 1)) })
-                SettingDivider()
-                Toggle(tr(R.string.msg_193), pstate.volumeLeveling, tr(R.string.msg_194)) { playerVm.toggleVolumeLeveling() }
-                SettingDivider()
-                Toggle(tr(R.string.msg_195), pstate.backgroundPlayEnabled, tr(R.string.msg_196)) { playerVm.toggleBackgroundPlay() }
-            }
-        }
-        item {
-            SettingsSection(tr(R.string.msg_197)) {
-                Stepper(tr(R.string.msg_198), pstate.fluidQuality.label, tr(R.string.msg_199),
-                    { playerVm.stepFluidQuality(-1) }, { playerVm.stepFluidQuality(1) })
-                SettingDivider()
-                Stepper(tr(R.string.msg_200), lyricsScaleLabel(pstate.lyricsScale), tr(R.string.msg_201),
-                    { playerVm.stepLyricsScale(-1) }, { playerVm.stepLyricsScale(1) })
-                SettingDivider()
-                Toggle(tr(R.string.msg_202), pstate.motionArtworkEnabled, tr(R.string.msg_203)) { playerVm.toggleMotionArtwork() }
-                SettingDivider()
-                Toggle(tr(R.string.msg_204), pstate.artworkRounded, tr(R.string.msg_205)) { playerVm.toggleArtworkRounded() }
-                SettingDivider()
-                Toggle(tx("自动开启歌词翻译", "Auto-show lyric translation"), pstate.showLyricTranslation,
-                    tx("播放外文歌曲时自动在歌词下方显示翻译", "Automatically display translated lyrics when available")) { playerVm.toggleLyricTranslation() }
-
-            }
-        }
-        item {
-            Text(tr(R.string.msg_206),
-                color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 12.sp, lineHeight = 18.sp,
-                modifier = Modifier.padding(horizontal = 4.dp))
-        }
-
-        item {
-            SettingsSection(tr(R.string.msg_208)) {
-                Stepper(tr(R.string.msg_209), remoteLabel(remote), tr(R.string.msg_210),
-                    { stepRemote(-1) }, { stepRemote(1) })
-                SettingDivider()
-                Toggle(tr(R.string.msg_211), pstate.avSyncAuto, tr(R.string.msg_212)) {
-                    playerVm.setAvSyncAuto(!pstate.avSyncAuto)
-                }
-                SettingDivider()
-                Stepper(tr(R.string.msg_213), tr(R.string.msg_214, state.lyricsOffsetMs), tr(R.string.msg_215),
-                    { vm.setLyricsOffset(state.lyricsOffsetMs - 50) }, { vm.setLyricsOffset(state.lyricsOffsetMs + 50) })
-                SettingDivider()
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr(R.string.msg_216), fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)))
-                    Text(com.qqmusictv.i18n.AppLanguage.outputLabel(pstate.avOutputLabel) + if (pstate.avSyncAuto && pstate.avOnBluetooth) tr(R.string.msg_217) else "",
-                        fontSize = 12.sp, lineHeight = 18.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-                }
-            }
-        }
-        item {
-            CacheSettingsSection(state.cacheCapacityGb, state.cacheUsedBytes, state.cacheBusy,
-                state.cacheMessage, vm::setCacheCapacity, vm::clearCache)
-        }
-        if (state.hasMUT) item { SettingsSection(tr(R.string.msg_218)) { PhoneServerRow(state.webServerUrl, playerVm) } }
-        item {
-            SettingsSection(tx("关于", "About")) {
-                val details = when (update.phase) {
-                    "checking" -> tx("正在检查更新…", "Checking for updates…")
-                    "available" -> tx("发现新版本 ${update.info?.version}", "Update available: ${update.info?.version}")
-                    "latest" -> tx("当前已是最新版本", "You're up to date")
-                    "downloading" -> tx("正在下载 ${update.progress}%", "Downloading ${update.progress}%")
-                    "ready", "permission" -> tx("安装包已下载，点击继续安装", "Download complete; select to install")
-                    "incompatible" -> tx("新版本不支持当前系统", "The update requires a newer Android version")
-                    "error", "downloadError", "installError" -> tx("检查或安装失败，点击重试", "Update failed; select to retry")
-                    else -> tx("点击检查更新", "Select to check for updates")
-                }
-                ActionSettingRow(tx("当前版本 ${com.qqmusictv.BuildConfig.VERSION_NAME}", "Version ${com.qqmusictv.BuildConfig.VERSION_NAME}"), details) {
-                    if (update.phase == "ready" || update.phase == "permission") vm.installUpdate()
-                    else vm.checkUpdates(manual = true)
-                }
-                SettingDivider()
-                ActionSettingRow(
-                    tx("扫码导出诊断报告", "Export diagnostic report via QR"),
-                    tx("包含内存状态、双源配置、崩溃记录、网络日志与 logcat（melo-bugreport.txt）", "Includes memory, accounts, crashes, network logs and logcat"),
-                    trailing = tx("显示二维码", "Show QR")
-                ) {
-                    debugLogsTitle = tx("诊断报告", "Diagnostic report")
-                    debugLogsSubtitle = tx("手机扫码直接下载完整诊断报告（melo-bugreport.txt）", "Scan with phone to download melo-bugreport.txt")
-                    debugLogsUrl = state.webServerUrl.trimEnd('/') + "/report"
-                    showDebugLogsQr = true
-                }
-                SettingDivider()
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tx("反馈与建议", "Feedback & suggestions"), fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)))
-                    Text(tx("如有问题或建议，欢迎联系开发者。",
-                        "For questions or suggestions, please contact the developer."),
-                        fontSize = 12.sp, lineHeight = 18.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-                }
-            }
-        }
-        item {
-            SettingsSection(tr(R.string.msg_219)) {
-                Toggle(tr(R.string.msg_220), showDev, tr(R.string.msg_221)) { showDev = !showDev }
-            }
-        }
-        if (showDev) {
             item {
-                DeveloperAccountSettings(state.hasBearer,state.hasMUT,
-                    onRefresh={vm.refresh(onDone=onDataRefresh)},onReset={playerVm.resetOnboarding()})
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr(R.string.msg_182), fontSize = 32.sp, fontWeight = FontWeight.Bold,
+                        color = AppPalette.primary)
+                    Text(tr(R.string.msg_183), fontSize = 13.sp, color = AppPalette.secondary)
+                }
             }
+
             item {
-                SettingsSection(tr(R.string.msg_222)) {
-                    ActionSettingRow(tr(R.string.msg_223), tr(R.string.msg_224)) { vm.clearLogs() }
-                    SettingDivider()
-                    LazyColumn(Modifier.fillMaxWidth().height(260.dp).padding(20.dp), reverseLayout = true,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (netLogs.isEmpty() && state.logs.isEmpty()) item {
-                            Text(tr(R.string.msg_225), fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
+                Box(Modifier.returnToTabOnUp(onReturnToTab)) {
+                    SettingsSection(tx("音乐源与账号", "Music source & accounts")) {
+                        Stepper(
+                            tx("当前音乐源", "Active music source"),
+                            tx(activeSource.labelZh, activeSource.labelEn),
+                            tx("在 QQ 音乐与网易云音乐之间自由切换，切换后自动刷新歌单与推荐", "Switch between QQ Music and NetEase Cloud Music"),
+                            onDec = {
+                                val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
+                                activeSource = next; com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
+                            },
+                            onInc = {
+                                val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
+                                activeSource = next; com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
+                            }
+                        )
+                        SettingDivider()
+                        ActionSettingRow(tx("QQ 音乐账号", "QQ Music account"), if (qqLoggedIn) tr(R.string.msg_368) else tr(R.string.msg_361), trailing = if (qqLoggedIn) tr(R.string.msg_366) else tr(R.string.msg_367)) { showQQWebLogin = true }
+                        if (qqLoggedIn) {
+                            SettingDivider()
+                            ActionSettingRow(tx("退出 QQ 音乐登录", "Sign out QQ Music"), tx("清除本机保存的 QQ 音乐登录状态", "Remove the QQ Music sign-in saved on this TV"), danger = true) { confirmLogout = true }
                         }
-                        items(netLogs.reversed()) { line -> Text(line, fontSize = 12.sp, lineHeight = 18.sp,
-                            fontFamily = FontFamily.Monospace, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8))) }
-                        items(state.logs.reversed()) { log -> Text(log.message, fontSize = 12.sp, lineHeight = 18.sp,
-                            fontFamily = FontFamily.Monospace, color = when (log.level) {
-                                "ERROR" -> Color(0xFFB22222); "WARN" -> Color(0xFF8A6500)
-                                else -> com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8))
-                            }) }
-                    }
-                }
-            }
-            item { SettingsSection(tr(R.string.msg_226)) { BugReportRow(state.webServerUrl) } }
-            item {
-                SettingsSection(tx("诊断日志", "Diagnostic logs")) {
-                    ActionSettingRow(
-                        tx("导出完整日志包（扫码下载）", "Export full log bundle (QR download)"),
-                        if (exportingLogs) tx("正在打包诊断报告与 logcat…", "Packaging diagnostics and logcat…")
-                        else tx("打包崩溃堆栈、运行诊断、网络请求、app 日志和 logcat（zip）", "Zip bundle of crashes, diagnostics, network, app logs and logcat"),
-                        trailing = if (exportingLogs) tx("打包中…", "Packing…") else tx("生成二维码", "Generate QR"),
-                        onClick = {
-                            if (exportingLogs) return@ActionSettingRow
-                            exportingLogs = true
-                            devScope.launch {
-                                val url = runCatching {
-                                    kotlinx.coroutines.withTimeoutOrNull(8_000L) { vm.buildDebugLogs() }.orEmpty()
-                                }.getOrDefault("")
-                                exportingLogs = false
-                                if (url.isBlank()) {
-                                    android.widget.Toast.makeText(ctx, tx("日志打包失败，请确认局域网服务已开启", "Failed to build logs; check LAN server"), android.widget.Toast.LENGTH_SHORT).show()
-                                } else {
-                                    debugLogsTitle = tx("完整诊断日志包", "Full diagnostic log bundle")
-                                    debugLogsSubtitle = tx("手机扫码下载 melo_debug_*.zip", "Scan with phone to download melo_debug_*.zip")
-                                    debugLogsUrl = url
-                                    showDebugLogsQr = true
-                                }
+                        SettingDivider()
+                        ActionSettingRow(
+                            tx("网易云音乐账号", "NetEase Cloud Music account"),
+                            if (ncmLoggedIn) tx("已登录：$ncmNick（点击可切换账号）", "Signed in: $ncmNick") else tx("未登录，点击使用网易云 App 大屏扫码", "Not signed in; scan QR with NetEase App"),
+                            trailing = if (ncmLoggedIn) tx("已登录", "Signed in") else tx("扫码登录", "Scan QR"),
+                        ) { showNeteaseQr = true }
+                        if (ncmLoggedIn) {
+                            SettingDivider()
+                            ActionSettingRow(tx("退出网易云登录", "Sign out NetEase"), tx("清除本机保存的网易云登录凭证", "Remove saved NetEase credentials"), danger = true) {
+                                com.qqmusictv.data.netease.NeteaseEngine.logout(); ncmLoggedIn = false; ncmNick = ""; onDataRefresh()
                             }
                         }
-                    )
-                }
-            }
-            item {
-                SettingsSection(tr(R.string.msg_227)) {
-                    ActionSettingRow(tr(R.string.msg_228), tr(R.string.msg_229), danger = true) { vm.clearMUT() }
-                    SettingDivider()
-                    ActionSettingRow(tr(R.string.msg_230), tr(R.string.msg_231)) {
-                        playerVm.stopPlayback(); android.os.Process.killProcess(android.os.Process.myPid())
                     }
                 }
             }
-        }
-        // Always available below developer options, without enabling developer content.
-        item {
-            Column(Modifier.fillMaxWidth().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225)), RoundedCornerShape(14.dp))) {
-                ActionSettingRow(tr(R.string.msg_232), tr(R.string.msg_233), danger = true) { confirmReset = true }
-            }
-        }
 
+            item { LanguageSettingsSection() }
+            item {
+                SettingsSection(tx("外观", "Appearance")) {
+                    val dark = AppPalette.isDark
+                    Stepper(tx("界面模式", "Appearance"), if (dark) tx("深色", "Dark") else tx("浅色", "Light"),
+                        tx("选择应用界面的显示模式", "Choose the app appearance"),
+                        { AppPalette.setDark(ctx, false) },
+                        { AppPalette.setDark(ctx, true) },
+                        decEnabled = dark, incEnabled = !dark)
+                }
+            }
+            item {
+                SettingsSection(tr(R.string.playback_section)) {
+                    val qEntries = com.qqmusictv.data.netease.MeloAudioQuality.entries
+                    val qIdx = qEntries.indexOf(audioQuality).coerceAtLeast(0)
+                    Stepper(
+                        tx("音质偏好", "Audio quality"),
+                        tx(audioQuality.labelZh, audioQuality.labelEn),
+                        tx("优先按所选音质取链，账号无权限时自动平滑降级（切歌立即生效）", "Preferred streaming quality with automatic fallback"),
+                        onDec = {
+                            val next = qEntries[(qIdx - 1).coerceAtLeast(0)]
+                            audioQuality = next; com.qqmusictv.data.netease.NeteaseEngine.setAudioQuality(next)
+                            (ctx.applicationContext as? com.qqmusictv.QQMusicTvApp)?.webServer?.clearStreamCache()
+                        },
+                        onInc = {
+                            val next = qEntries[(qIdx + 1).coerceAtMost(qEntries.lastIndex)]
+                            audioQuality = next; com.qqmusictv.data.netease.NeteaseEngine.setAudioQuality(next)
+                            (ctx.applicationContext as? com.qqmusictv.QQMusicTvApp)?.webServer?.clearStreamCache()
+                        },
+                        decEnabled = qIdx > 0, incEnabled = qIdx < qEntries.lastIndex
+                    )
+                    SettingDivider()
+                    Stepper(tr(R.string.msg_187), tr(R.string.msg_188).format(com.qqmusictv.i18n.AppLanguage.locale, state.crossfadeMs / 1000f),
+                        tr(R.string.msg_189), { vm.setCrossfade(com.qqmusictv.data.CrossfadePreferences.step(state.crossfadeMs, -1)) },
+                        { vm.setCrossfade(com.qqmusictv.data.CrossfadePreferences.step(state.crossfadeMs, 1)) })
+                    SettingDivider()
+                    Toggle(tr(R.string.msg_193), pstate.volumeLeveling, tr(R.string.msg_194)) { playerVm.toggleVolumeLeveling() }
+                    SettingDivider()
+                    Toggle(tr(R.string.msg_195), pstate.backgroundPlayEnabled, tr(R.string.msg_196)) { playerVm.toggleBackgroundPlay() }
+                }
+            }
+            item {
+                SettingsSection(tr(R.string.msg_197)) {
+                    Stepper(tr(R.string.msg_198), pstate.fluidQuality.label, tr(R.string.msg_199),
+                        { playerVm.stepFluidQuality(-1) }, { playerVm.stepFluidQuality(1) })
+                    SettingDivider()
+                    Stepper(tr(R.string.msg_200), lyricsScaleLabel(pstate.lyricsScale), tr(R.string.msg_201),
+                        { playerVm.stepLyricsScale(-1) }, { playerVm.stepLyricsScale(1) })
+                    SettingDivider()
+                    Toggle(tr(R.string.msg_202), pstate.motionArtworkEnabled, tr(R.string.msg_203)) { playerVm.toggleMotionArtwork() }
+                    SettingDivider()
+                    Toggle(tr(R.string.msg_204), pstate.artworkRounded, tr(R.string.msg_205)) { playerVm.toggleArtworkRounded() }
+                    SettingDivider()
+                    Toggle(tx("自动开启歌词翻译", "Auto-show lyric translation"), pstate.showLyricTranslation,
+                        tx("播放外文歌曲时自动在歌词下方显示翻译", "Automatically display translated lyrics when available")) { playerVm.toggleLyricTranslation() }
+                }
+            }
+            item {
+                Text(tr(R.string.msg_206),
+                    color = AppPalette.secondary, fontSize = 12.sp, lineHeight = 18.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp))
+            }
+
+            item {
+                SettingsSection(tr(R.string.msg_208)) {
+                    Stepper(tr(R.string.msg_209), remoteLabel(remote), tr(R.string.msg_210),
+                        { stepRemote(-1) }, { stepRemote(1) })
+                    SettingDivider()
+                    Toggle(tr(R.string.msg_211), pstate.avSyncAuto, tr(R.string.msg_212)) {
+                        playerVm.setAvSyncAuto(!pstate.avSyncAuto)
+                    }
+                    SettingDivider()
+                    Stepper(tr(R.string.msg_213), tr(R.string.msg_214, state.lyricsOffsetMs), tr(R.string.msg_215),
+                        { vm.setLyricsOffset(state.lyricsOffsetMs - 50) }, { vm.setLyricsOffset(state.lyricsOffsetMs + 50) })
+                    SettingDivider()
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(tr(R.string.msg_216), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                            color = AppPalette.primary)
+                        Text(com.qqmusictv.i18n.AppLanguage.outputLabel(pstate.avOutputLabel) + if (pstate.avSyncAuto && pstate.avOnBluetooth) tr(R.string.msg_217) else "",
+                            fontSize = 12.sp, lineHeight = 18.sp, color = AppPalette.secondary)
+                    }
+                }
+            }
+            item {
+                CacheSettingsSection(state.cacheCapacityGb, state.cacheUsedBytes, state.cacheBusy,
+                    state.cacheMessage, vm::setCacheCapacity, vm::clearCache)
+            }
+            if (state.hasMUT) item { SettingsSection(tr(R.string.msg_218)) { PhoneServerRow(state.webServerUrl, playerVm) } }
+            item {
+                SettingsSection(tx("关于", "About")) {
+                    val details = when (update.phase) {
+                        "checking" -> tx("正在检查更新…", "Checking for updates…")
+                        "available" -> tx("发现新版本 ${update.info?.version}", "Update available: ${update.info?.version}")
+                        "latest" -> tx("当前已是最新版本", "You're up to date")
+                        "downloading" -> tx("正在下载 ${update.progress}%", "Downloading ${update.progress}%")
+                        "ready", "permission" -> tx("安装包已下载，点击继续安装", "Download complete; select to install")
+                        "incompatible" -> tx("新版本不支持当前系统", "The update requires a newer Android version")
+                        "error", "downloadError", "installError" -> tx("检查或安装失败，点击重试", "Update failed; select to retry")
+                        else -> tx("点击检查更新", "Select to check for updates")
+                    }
+                    ActionSettingRow(tx("当前版本 ${com.qqmusictv.BuildConfig.VERSION_NAME}", "Version ${com.qqmusictv.BuildConfig.VERSION_NAME}"), details) {
+                        if (update.phase == "ready" || update.phase == "permission") vm.installUpdate()
+                        else vm.checkUpdates(manual = true)
+                    }
+                    SettingDivider()
+                    ActionSettingRow(
+                        tx("扫码导出诊断报告", "Export diagnostic report via QR"),
+                        if (exportingLogs) tx("正在打包完整诊断报告与 logcat…", "Packaging full diagnostics and logcat…")
+                        else tx("打包设备状态、双源配置、崩溃堆栈、网络日志与 logcat（melo_debug_*.zip）", "Zip bundle of device state, crashes, network logs, app logs & logcat"),
+                        trailing = if (exportingLogs) tx("打包中…", "Packing…") else tx("生成二维码", "Show QR"),
+                        enabled = !exportingLogs,
+                    ) {
+                        if (exportingLogs) return@ActionSettingRow
+                        exportingLogs = true
+                        devScope.launch {
+                            val url = runCatching {
+                                kotlinx.coroutines.withTimeoutOrNull(8_000L) { vm.buildDebugLogs() }.orEmpty()
+                            }.getOrDefault("")
+                            exportingLogs = false
+                            if (url.isBlank()) {
+                                android.widget.Toast.makeText(
+                                    ctx,
+                                    tx("诊断报告打包失败，请确认局域网服务已开启", "Failed to build diagnostic bundle; check LAN server"),
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                debugLogsTitle = tx("诊断报告", "Diagnostic report")
+                                debugLogsSubtitle = tx("手机扫码下载完整诊断日志包（melo_debug_*.zip）", "Scan with phone to download melo_debug_*.zip")
+                                debugLogsUrl = url
+                                showDebugLogsQr = true
+                            }
+                        }
+                    }
+                    SettingDivider()
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(tx("反馈与建议", "Feedback & suggestions"), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                            color = AppPalette.primary)
+                        Text(tx("如有问题或建议，欢迎联系开发者。",
+                            "For questions or suggestions, please contact the developer."),
+                            fontSize = 12.sp, lineHeight = 18.sp, color = AppPalette.secondary)
+                    }
+                }
+            }
+            item {
+                val cardShape = RoundedCornerShape(16.dp)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(AppPalette.surface, cardShape)
+                        .border(1.dp, MeloGlass.cardRim(), cardShape)
+                ) {
+                    ActionSettingRow(tr(R.string.msg_232), tr(R.string.msg_233), danger = true) { confirmReset = true }
+                }
+            }
         }
     }
 
@@ -397,7 +339,7 @@ fun DevMenuScreen(
             message = tx("退出后需要重新扫码登录才能继续使用 QQ 音乐，确定退出吗？",
                 "You will need to scan the QR code again to use QQ Music. Sign out now?"),
             confirmLabel = tx("退出登录", "Sign out"),
-            confirmColor = Color(0xFFB22222),
+            confirmColor = Color(0xFFFA243C),
             onDismiss = { confirmLogout = false },
             onConfirm = {
                 confirmLogout = false
@@ -438,51 +380,11 @@ fun DevMenuScreen(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-internal fun LauncherIconSettings() {
-    val context = LocalContext.current
-    val manager = remember(context) { com.qqmusictv.data.LauncherIconManager(context) }
-    var selected by remember { mutableStateOf(manager.current()) }
-    val shape = RoundedCornerShape(30.dp)
-    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tr(R.string.msg_234), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)))
-            Text(tr(R.string.msg_235), fontSize = 12.sp, lineHeight = 18.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            com.qqmusictv.data.LauncherIcon.values().forEach { icon ->
-                val chosen = selected == icon
-                val selectionBorder = Border(androidx.compose.foundation.BorderStroke(2.dp,
-                    if (chosen) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFC7C7CC), Color(0xFF707078)) else Color.Transparent), shape = shape)
-                val focusBorder = Border(androidx.compose.foundation.BorderStroke(2.dp,
-                    com.qqmusictv.ui.theme.AppPalette.accent), shape = shape)
-                Surface(onClick = {
-                    runCatching { manager.select(icon) }.onSuccess { selected = manager.current() }
-                        .onFailure { android.widget.Toast.makeText(context, tr(R.string.msg_236), android.widget.Toast.LENGTH_SHORT).show() }
-                }, modifier = Modifier.size(96.dp).semantics {
-                    contentDescription = tr(R.string.msg_237, icon.title)
-                    this.selected = chosen
-                },
-                    shape = ClickableSurfaceDefaults.shape(shape),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.White, focusedContainerColor = Color.White),
-                    border = ClickableSurfaceDefaults.border(border = selectionBorder, focusedBorder = focusBorder),
-                    glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f)) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(icon.resource), null, Modifier.size(64.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 internal fun ResetAppDialog(onDismiss: () -> Unit, onReset: () -> Unit) {
     com.qqmusictv.ui.components.ConfirmationDialog(
         title = tr(R.string.msg_238), message = tr(R.string.msg_239),
-        confirmLabel = tr(R.string.msg_240), confirmColor = Color(0xFFB22222), onDismiss = onDismiss, onConfirm = onReset,
+        confirmLabel = tr(R.string.msg_240), confirmColor = Color(0xFFFA243C), onDismiss = onDismiss, onConfirm = onReset,
     )
 }
 
@@ -497,21 +399,10 @@ private fun PhoneServerRow(webServerUrl: String, playerVm: PlayerViewModel) {
             SettingDivider()
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (webServerUrl.isNotEmpty()) webServerUrl else tr(R.string.msg_243),
-                    fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-                if (webServerUrl.isNotEmpty()) Text(tr(R.string.msg_244), fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+                    fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = AppPalette.secondary)
+                if (webServerUrl.isNotEmpty()) Text(tr(R.string.msg_244), fontSize = 12.sp, color = AppPalette.secondary)
             }
         }
-    }
-}
-
-@Composable
-private fun BugReportRow(webServerUrl: String) {
-    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr(R.string.msg_245), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)))
-        Text(tr(R.string.msg_246),
-            fontSize = 12.sp, lineHeight = 18.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-        Text(if (webServerUrl.isNotEmpty()) "$webServerUrl/report" else tr(R.string.msg_247),
-            fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
     }
 }
 
@@ -539,23 +430,31 @@ internal fun lyricsScaleLabel(f: Float): String = when {
 
 @Composable
 private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val cardShape = RoundedCornerShape(16.dp)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionLabel(title)
-        Column(Modifier.fillMaxWidth().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225)), RoundedCornerShape(14.dp)), content = content)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(AppPalette.surface, cardShape)
+                .border(1.dp, MeloGlass.cardRim(), cardShape),
+            content = content,
+        )
     }
 }
 
 @Composable
 private fun SettingDivider() {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(0.75.dp).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE0E0E5), Color(0xFF414146))))
+    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(0.75.dp).background(AppPalette.adaptive(Color(0xFFE0E0E5), Color(0x18FFFFFF))))
 }
 
 @Composable
 private fun RowScope.SettingText(label: String, sub: String) {
     Column(Modifier.weight(1f).padding(end = 20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-            color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)))
-        Text(sub, fontSize = 12.sp, lineHeight = 18.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+            color = AppPalette.primary)
+        Text(sub, fontSize = 12.sp, lineHeight = 18.sp, color = AppPalette.secondary)
     }
 }
 
@@ -568,7 +467,7 @@ internal fun Stepper(label: String, value: String, sub: String, onDec: () -> Uni
             horizontalArrangement = Arrangement.SpaceBetween) {
             StepBtn("−", onDec, decEnabled)
             Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF3C3C43), Color(0xFFE3E3E8)),
+                color = AppPalette.adaptive(Color(0xFF3C3C43), Color(0xFFF2F2F7)),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
             StepBtn("+", onInc, incEnabled)
         }
@@ -578,29 +477,81 @@ internal fun Stepper(label: String, value: String, sub: String, onDec: () -> Uni
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun StepBtn(symbol: String, onClick: () -> Unit, enabled: Boolean = true) {
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp),
+    var focused by remember { mutableStateOf(false) }
+    val fill = if (focused) MeloGlass.buttonFocusedFill() else MeloGlass.buttonUnfocusedFill()
+    val rim = if (focused) MeloGlass.buttonFocusedRim() else MeloGlass.buttonUnfocusedRim()
+    val ink = when {
+        !enabled -> AppPalette.adaptive(Color(0x553C3C43), Color(0x44FFFFFF))
+        focused -> Color.White
+        else -> AppPalette.adaptive(Color(0xFF3C3C43), Color(0xFFE5E5EA))
+    }
+    val noBorder = Border(BorderStroke(0.dp, Color.Transparent))
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(38.dp).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(ContentActionShape),
-        colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)), focusedContainerColor = com.qqmusictv.ui.theme.AppPalette.accent,
-            focusedContentColor = Color.White, contentColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF3C3C43), Color(0xFFE3E3E8))),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None)) {
-        Box(Modifier.fillMaxSize(), Alignment.Center) { Text(symbol, fontSize = 20.sp) }
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent,
+            pressedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            contentColor = ink,
+            focusedContentColor = ink,
+        ),
+        border = ClickableSurfaceDefaults.border(border = noBorder, focusedBorder = noBorder, pressedBorder = noBorder),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(ContentActionShape)
+                .background(fill, ContentActionShape)
+                .border(1.dp, rim, ContentActionShape),
+            Alignment.Center,
+        ) {
+            Text(symbol, fontSize = 20.sp, color = ink)
+        }
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun Toggle(label: String, on: Boolean, sub: String, enabled: Boolean = true, onToggle: () -> Unit) {
-    Surface(onClick = onToggle, enabled = enabled, modifier = Modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))),
+    var focused by remember { mutableStateOf(false) }
+    val rowShape = RoundedCornerShape(12.dp)
+    val noBorder = Border(BorderStroke(0.dp, Color.Transparent))
+    Surface(
+        onClick = onToggle,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(rowShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent,
+            pressedContainerColor = Color.Transparent,
+        ),
+        border = ClickableSurfaceDefaults.border(border = noBorder, focusedBorder = noBorder, pressedBorder = noBorder),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 84.dp).padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 84.dp)
+                .then(
+                    if (focused) Modifier
+                        .background(MeloGlass.rowFocusedFill(), rowShape)
+                        .border(1.dp, MeloGlass.rowFocusedRim(), rowShape)
+                    else Modifier
+                )
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             SettingText(label, sub)
             Box(Modifier.width(48.dp).height(28.dp)
-                .background(if (on) Color(0xFFFA243C) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFD2D2D7), Color(0xFF55555C)), RoundedCornerShape(50)),
+                .background(if (on) Color(0xFFFA243C) else AppPalette.adaptive(Color(0xFFD2D2D7), Color(0xFF48484D)), RoundedCornerShape(50)),
                 contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
                 Box(Modifier.padding(3.dp).size(22.dp).background(Color.White, RoundedCornerShape(50)))
             }
@@ -610,62 +561,55 @@ private fun Toggle(label: String, on: Boolean, sub: String, enabled: Boolean = t
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, fontSize = 18.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)), fontWeight = FontWeight.Bold,
+    Text(text, fontSize = 18.sp, color = AppPalette.primary, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 4.dp))
-}
-
-@Composable
-private fun StatusChip(label: String, ok: Boolean, sub: String? = null) {
-    var focused by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth()
-        .background(if (focused) com.qqmusictv.ui.theme.AppPalette.primary.copy(alpha = 0.16f) else Color.Transparent)
-        .onFocusChanged { focused = it.isFocused }
-        .focusable()
-        .heightIn(min = 84.dp).padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        SettingText(label, sub.orEmpty())
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(7.dp).background(if (ok) Color(0xFF248A3D) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), RoundedCornerShape(50)))
-            Text(if (ok) tr(R.string.msg_257) else tr(R.string.msg_054), fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-        }
-    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun ActionSettingRow(label: String, description: String, trailing: String? = null, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+    var focused by remember { mutableStateOf(false) }
+    val rowShape = RoundedCornerShape(12.dp)
+    val noBorder = Border(BorderStroke(0.dp, Color.Transparent))
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent,
+            pressedContainerColor = Color.Transparent,
+        ),
+        border = ClickableSurfaceDefaults.border(border = noBorder, focusedBorder = noBorder, pressedBorder = noBorder),
+        shape = ClickableSurfaceDefaults.shape(rowShape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 84.dp).padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 84.dp)
+                .then(
+                    if (focused) Modifier
+                        .background(MeloGlass.rowFocusedFill(), rowShape)
+                        .border(1.dp, MeloGlass.rowFocusedRim(), rowShape)
+                    else Modifier
+                )
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                    color = if (danger) Color(0xFFB22222) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)))
-                Text(description, fontSize = 12.sp, lineHeight = 18.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+                    color = if (danger) Color(0xFFFF453A) else AppPalette.primary)
+                Text(description, fontSize = 12.sp, lineHeight = 18.sp, color = AppPalette.secondary)
             }
-            if (trailing != null) Text(trailing, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-            Text("›", fontSize = 22.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
+            if (trailing != null) Text(trailing, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                color = if (focused) Color.White else AppPalette.secondary,
+                modifier = Modifier.padding(end = 8.dp))
+            Text("›", fontSize = 22.sp, color = if (focused) Color.White else AppPalette.secondary)
         }
     }
 }
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun ActionBtn(label: String, color: Color, small: Boolean = false, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = ClickableSurfaceDefaults.shape(ContentActionShape),
-        colors = ClickableSurfaceDefaults.colors(containerColor = color, focusedContainerColor = color.copy(alpha = 0.7f)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = Modifier.height(44.dp)) {
-        Box(Modifier.padding(horizontal = if (small) 12.dp else 18.dp), Alignment.Center) {
-            Text(label, fontSize = 14.sp, color = com.qqmusictv.ui.theme.AppPalette.contentOn(color), fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
 
 internal fun cacheBytesLabel(bytes: Long): String = if (bytes < 1_000_000_000L)
     (if (com.qqmusictv.i18n.AppLanguage.code == "en") "%.0f MB" else "%.0fM").format(java.util.Locale.ROOT, bytes.coerceAtLeast(0) / 1_000_000.0)
@@ -684,17 +628,17 @@ internal fun CacheSettingsSection(capacityGb: Int, usedBytes: Long, busy: Boolea
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(tr(R.string.msg_261, cacheBytesLabel(usedBytes), capacityGb), fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-                Text("${(progress * 100).toInt()}%", fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+                Text(tr(R.string.msg_261, cacheBytesLabel(usedBytes), capacityGb), fontSize = 12.sp, color = AppPalette.secondary)
+                Text("${(progress * 100).toInt()}%", fontSize = 12.sp, color = AppPalette.secondary)
             }
             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50))
-                .background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE0E0E5), Color(0xFF414146))).semantics {
+                .background(AppPalette.adaptive(Color(0xFFE0E0E5), Color(0xFF3A3A3E))).semantics {
                     contentDescription = tr(R.string.msg_262)
                     progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
                 }) {
-                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(com.qqmusictv.ui.theme.AppPalette.accent))
+                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(AppPalette.accent))
             }
-            if (message.isNotEmpty()) Text(com.qqmusictv.i18n.AppLanguage.message(message).orEmpty(), fontSize = 12.sp, lineHeight = 18.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+            if (message.isNotEmpty()) Text(com.qqmusictv.i18n.AppLanguage.message(message).orEmpty(), fontSize = 12.sp, lineHeight = 18.sp, color = AppPalette.secondary)
         }
         SettingDivider()
         ActionSettingRow(if (busy) tr(R.string.msg_263) else tr(R.string.msg_264), tr(R.string.msg_265), enabled = !busy, onClick = { confirmClear = true })
@@ -713,19 +657,6 @@ internal fun ClearCacheDialog(onDismiss: () -> Unit, onClear: () -> Unit) {
         title = tr(R.string.msg_266), message = tr(R.string.msg_267),
         confirmLabel = tr(R.string.msg_268), onDismiss = onDismiss, onConfirm = onClear,
     )
-}
-
-@Composable
-internal fun DeveloperAccountSettings(hasBearer: Boolean, hasMUT: Boolean, onRefresh: () -> Unit, onReset: () -> Unit) {
-    SettingsSection(tr(R.string.msg_269)) {
-        StatusChip(tr(R.string.msg_270),hasBearer,if(hasBearer) tr(R.string.msg_271) else tr(R.string.msg_272))
-        SettingDivider()
-        StatusChip(tr(R.string.msg_273),hasMUT,if(hasMUT) tr(R.string.msg_050) else tr(R.string.msg_274))
-        SettingDivider()
-        ActionSettingRow(tr(R.string.msg_275),tr(R.string.msg_276),onClick=onRefresh)
-        SettingDivider()
-        ActionSettingRow(tr(R.string.msg_277),tr(R.string.msg_278),onClick=onReset)
-    }
 }
 
 @Composable

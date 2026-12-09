@@ -6,6 +6,8 @@ import com.qqmusictv.R
 import com.qqmusictv.ui.components.TouchSurface as Surface
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -23,6 +25,7 @@ import androidx.tv.material3.*
 import androidx.tv.material3.Border
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
 import com.qqmusictv.ui.components.Glyph
+import com.qqmusictv.ui.theme.MeloGlass
 
 @Composable
 internal fun SongDestinationsPopup(
@@ -94,8 +97,8 @@ internal fun NpMenuItem(
     var focused by remember { mutableStateOf(false) }
     val ink = when {
         !enabled -> Color(0x55FFFFFF)
-        focused -> Color.Black
-        else -> Color(0xFFF5F5F7)
+        focused -> Color.White
+        else -> Color(0xFFE5E5EA)
     }
     val noBorder = Border(BorderStroke(0.dp, Color.Transparent))
     val itemShape = RoundedCornerShape(14.dp)
@@ -109,8 +112,8 @@ internal fun NpMenuItem(
         shape = ClickableSurfaceDefaults.shape(itemShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
-            focusedContainerColor = Color.White,
-            pressedContainerColor = Color(0xFFE5E5EA),
+            focusedContainerColor = Color.Transparent,
+            pressedContainerColor = Color.Transparent,
             disabledContainerColor = Color.Transparent,
         ),
         scale = ClickableSurfaceDefaults.scale(
@@ -131,7 +134,15 @@ internal fun NpMenuItem(
         tonalElevation = 0.dp,
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (focused) Modifier
+                        .background(MeloGlass.buttonFocusedFill(), itemShape)
+                        .border(1.dp, MeloGlass.buttonFocusedRim(), itemShape)
+                    else Modifier
+                )
+                .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -144,7 +155,7 @@ internal fun NpMenuItem(
                 com.qqmusictv.ui.components.Icon(
                     com.qqmusictv.ui.components.Glyph.CHECK,
                     size = 15.dp,
-                    color = if (focused) Color(0xFFFA243C) else Color(0xFFFA243C),
+                    color = Color(0xFFFA243C),
                 )
             }
         }

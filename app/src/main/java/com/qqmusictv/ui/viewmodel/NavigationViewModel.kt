@@ -26,7 +26,13 @@ class NavigationViewModel @Inject constructor() : ViewModel() {
     val playerInteraction: StateFlow<Long> = _playerInteraction
     private val wakeKeys = com.qqmusictv.ui.navigation.PlayerWakeKeyGate()
     fun consumePlayerWakeKey(event: android.view.KeyEvent): Boolean =
-        wakeKeys.consume(event, isOnNowPlaying, !_playerChromeVisible.value, wake = ::wakePlayerControls)
+        wakeKeys.consume(
+            event,
+            active = isOnNowPlaying,
+            hidden = !_playerChromeVisible.value,
+            bypassHorizontal = isOnNowPlaying && !_playerChromeVisible.value,
+            wake = ::wakePlayerControls,
+        )
     fun wakePlayerControls() { _playerChromeVisible.value = true; notePlayerInteraction() }
     fun closeQueuePanel() { if (_toggleQueue.value % 2 != 0) _toggleQueue.value++ }
     fun setPlayerChromeVisible(visible: Boolean) { _playerChromeVisible.value = visible }

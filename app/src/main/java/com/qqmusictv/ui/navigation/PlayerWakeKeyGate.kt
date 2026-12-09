@@ -6,7 +6,17 @@ import android.view.KeyEvent
 internal class PlayerWakeKeyGate {
     private val wakingKeys = mutableSetOf<Int>()
 
-    fun consume(event: KeyEvent, active: Boolean, hidden: Boolean, backReturnsToSplit: Boolean = false, wake: () -> Unit): Boolean {
+    fun consume(
+        event: KeyEvent,
+        active: Boolean,
+        hidden: Boolean,
+        backReturnsToSplit: Boolean = false,
+        bypassHorizontal: Boolean = false,
+        wake: () -> Unit,
+    ): Boolean {
+        if (bypassHorizontal && (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            return false
+        }
         if (event.keyCode in wakingKeys) {
             if (event.action == KeyEvent.ACTION_UP) wakingKeys.remove(event.keyCode)
             return true
