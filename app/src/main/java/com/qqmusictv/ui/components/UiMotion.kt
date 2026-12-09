@@ -20,7 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
 /** One finite opacity animation per region; no layout animation or duplicate list/decoder. */
-data class UiMotion(val enabled: Boolean = true, val enterMs: Int = 270, val exitMs: Int = 120)
+data class UiMotion(val enabled: Boolean = true, val enterMs: Int = 150, val exitMs: Int = 75)
 val LocalUiMotion = staticCompositionLocalOf { UiMotion() }
 internal val LocalMotionInteractive = compositionLocalOf { true }
 internal val LocalRegionOpacity = compositionLocalOf<State<Float>?> { null }

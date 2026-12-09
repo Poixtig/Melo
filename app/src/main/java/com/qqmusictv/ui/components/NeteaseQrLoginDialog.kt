@@ -29,7 +29,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,12 +67,33 @@ fun NeteaseQrLoginDialog(
         runCatching { refreshFocus.requestFocus() }
     }
 
+    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(qrUrl) {
+        if (qrUrl.isBlank()) {
+            qrBitmap = null
+            return@LaunchedEffect
+        }
+        qrBitmap = withContext(Dispatchers.Default) {
+            runCatching {
+                val px = 280
+                val matrix = QRCodeWriter().encode(qrUrl, BarcodeFormat.QR_CODE, px, px, mapOf(EncodeHintType.MARGIN to 1))
+                val pixels = IntArray(px * px)
+                for (y in 0 until px) for (x in 0 until px) {
+                    pixels[y * px + x] = if (matrix.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+                }
+                Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).apply { setPixels(pixels, 0, px, 0, 0, px, px) }
+            }.getOrNull()
+        }
+    }
+
     LaunchedEffect(reloadNonce) {
         status = "正在生成网易云二维码…"
         qrUrl = ""
         val sess = NeteaseEngine.createQr()
-        if (sess == null) {
-            status = "二维码生成失败，请按确认刷新或用手机浏览器打开下方局域网地址粘贴 Cookie"
+        if (sess == null || sess.key.isBlank()) {
+            val errExtra = if (sess != null && sess.errorCode != 0) "（${sess.errorCode}）" else ""
+            status = "二维码生成失败$errExtra，请按确认刷新或用手机浏览器打开下方局域网地址粘贴 Cookie"
             return@LaunchedEffect
         }
         qrUrl = sess.qrUrl
@@ -94,6 +118,10 @@ fun NeteaseQrLoginDialog(
                     }
                 }
                 800 -> { status = "二维码已过期（800），请点击刷新二维码"; return@LaunchedEffect }
+                -462, 8821 -> {
+                    status = "触发网易云安全风控（${poll.code}），请改用下方手机浏览器打开 /ncm 粘贴 Cookie 登录"
+                    return@LaunchedEffect
+                }
                 else -> { status = "扫码状态异常（${poll.code}）：${poll.message}"; return@LaunchedEffect }
             }
         }
@@ -121,15 +149,7 @@ fun NeteaseQrLoginDialog(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(28.dp)
         ) {
-            val bmp = remember(qrUrl) {
-                if (qrUrl.isNotBlank()) runCatching {
-                    val px = 400
-                    val matrix = QRCodeWriter().encode(qrUrl, BarcodeFormat.QR_CODE, px, px, mapOf(EncodeHintType.MARGIN to 1))
-                    val pixels = IntArray(px * px)
-                    for (y in 0 until px) for (x in 0 until px) pixels[y * px + x] = if (matrix.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-                    Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).apply { setPixels(pixels, 0, px, 0, 0, px, px) }
-                }.getOrNull() else null
-            }
+            val bmp = qrBitmap
             Box(
                 modifier = Modifier
                     .size(230.dp)
@@ -139,7 +159,12 @@ fun NeteaseQrLoginDialog(
                 contentAlignment = Alignment.Center
             ) {
                 if (bmp != null) {
-                    Image(bitmap = bmp.asImageBitmap(), contentDescription = "NetEase QR", modifier = Modifier.fillMaxSize())
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "NetEase QR",
+                        filterQuality = FilterQuality.None,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 } else {
                     Text("生成中…", color = Color(0xFF1D1D1F), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
@@ -147,7 +172,7 @@ fun NeteaseQrLoginDialog(
             Column(modifier = Modifier.weight(1f)) {
                 Text("网易云音乐 · 扫码登录", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
-                Text(status, color = Color(0xFFDCE1EC), fontSize = 14.sp, lineHeight = 21.sp)
+                NeteaseQrStatusText(status)
                 if (lanUrl.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
                     Box(
@@ -198,4 +223,9 @@ fun NeteaseQrLoginDialog(
             }
         }
     }
+}
+
+@Composable
+private fun NeteaseQrStatusText(status: String) {
+    Text(status, color = Color(0xFFDCE1EC), fontSize = 14.sp, lineHeight = 21.sp)
 }

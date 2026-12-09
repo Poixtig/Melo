@@ -42,8 +42,8 @@ android {
         ndk { abiFilters += listOf("armeabi-v7a") }
         minSdk = 23
         targetSdk = 35
-        versionCode = (findProperty("MELO_VERSION_CODE") as String?)?.toIntOrNull() ?: 11
-        versionName = (findProperty("MELO_VERSION_NAME") as String?) ?: "0.2.0"
+        versionCode = (findProperty("MELO_VERSION_CODE") as String?)?.toIntOrNull() ?: 12
+        versionName = (findProperty("MELO_VERSION_NAME") as String?) ?: "0.3.0"
         buildConfigField("String", "UPDATE_BASE_URL", "\"https://raw.githubusercontent.com/Poixtig/Melo/main\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Set your proxy server IP here
@@ -121,7 +121,7 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.10.3")
 
-    val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
+    val composeBom = platform("androidx.compose:compose-bom:2025.12.01")
     implementation(composeBom)
 
     // TV
@@ -136,12 +136,12 @@ dependencies {
     implementation("androidx.compose.material3:material3")
 
     // Lifecycle
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
-    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
+    implementation("androidx.activity:activity-compose:1.10.1")
 
     // Navigation
-    implementation("androidx.navigation:navigation-compose:2.8.1")
+    implementation("androidx.navigation:navigation-compose:2.8.9")
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
 
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
@@ -175,8 +175,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
 
     // DI
-    implementation("com.google.dagger:hilt-android:2.56")
-    ksp("com.google.dagger:hilt-compiler:2.56")
+    implementation("com.google.dagger:hilt-android:2.57.2")
+    ksp("com.google.dagger:hilt-compiler:2.57.2")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

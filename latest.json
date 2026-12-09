@@ -1,7 +1,7 @@
 {
-  "versionName": "0.2.0",
-  "versionCode": 11,
+  "versionName": "0.3.0",
+  "versionCode": 12,
   "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.2.0/Melo-v0.2.0-armeabi-v7a-release.apk",
   "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.2.0",
-  "notes": "Melo v0.2.0：1:1 复刻 Apple Music 三套原生超椭圆图标与全出血 tvOS 横版封面；彻底修复网易云大屏扫码登录弹窗无法调出问题；恢复顶栏毛玻璃弹簧滑动选中动画与丝滑开屏启动动画。"
+  "notes": "Melo v0.3.0 (Stage 1)：\n1. 升级 Kotlin 2.2.21、KSP 2.2.21-2.0.5、Hilt 2.57.2、Compose BOM 2025.12.01 及 Lifecycle/Navigation/Activity 至最新兼容稳定版（保留 Media3 1.4.1 与 armeabi-v7a FFmpeg 解码器二进制对齐）；\n2. 修复网易云扫码登录：切换桌面端 interface.music.163.com + type=3 新接口并补全设备指纹，显式提示风控引导；\n3. 优化全局流畅度：二维码改后台线程生成并隔离倒计时重绘、缩短页面过渡耗时、网易云首页改为并发加载与 3 分钟缓存。"
 }

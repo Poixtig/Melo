@@ -13,7 +13,10 @@ import com.qqmusictv.data.network.PlaylistDto
 import com.qqmusictv.data.network.SearchResponse
 import com.qqmusictv.data.network.SongDto
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -41,12 +44,17 @@ enum class MeloSourceMode(val id: String, val labelZh: String, val labelEn: Stri
     }
 }
 
-data class NcmQrSession(val key: String, val qrUrl: String)
+data class NcmQrSession(val key: String, val qrUrl: String, val errorCode: Int = 0, val errorMessage: String = "")
 data class NcmQrPoll(val code: Int, val message: String, val cookie: String = "", val nickname: String = "")
 data class NcmAccount(val loggedIn: Boolean, val uid: String = "", val nickname: String = "", val vipLabel: String = "")
 
 object NeteaseEngine {
     private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    private const val DESKTOP_UA = "NeteaseMusicDesktop/3.0.18"
+    private const val CACHE_TTL_MS = 3L * 60_000L
+
+    @Volatile private var homeCache: Pair<Long, List<Pair<String, List<AlbumDto>>>>? = null
+    @Volatile private var browseCache: Pair<Long, List<HomeSection>>? = null
 
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -77,7 +85,24 @@ object NeteaseEngine {
     fun storedNickname(): String = prefs()?.getString("ncm_nickname", "") ?: ""
     fun isLoggedIn(): Boolean = storedCookie().contains("MUSIC_U=") && storedUid().isNotBlank()
 
+    private fun deviceId(): String {
+        val p = prefs()
+        val existing = p?.getString("ncm_device_id", "")?.trim().orEmpty()
+        if (existing.length >= 16) return existing
+        val generated = UUID.randomUUID().toString().replace("-", "")
+        p?.edit { putString("ncm_device_id", generated) }
+        return generated
+    }
+
+    private fun desktopCookie(extra: String = ""): String {
+        val dev = deviceId()
+        val base = "os=pc; appver=3.0.18; deviceId=$dev"
+        return if (extra.isBlank()) base else "$extra; $base"
+    }
+
     fun logout() {
+        homeCache = null
+        browseCache = null
         prefs()?.edit {
             remove("ncm_cookie"); remove("ncm_uid"); remove("ncm_nickname"); remove("ncm_vip"); remove("ncm_refreshed_ms")
         }
@@ -85,13 +110,13 @@ object NeteaseEngine {
 
     private fun cookieHeader(override: String? = null): String {
         val raw = override ?: storedCookie()
-        return if (raw.isBlank()) "os=pc; appver=2.9.7" else if (raw.contains("os=")) raw else "$raw; os=pc; appver=2.9.7"
+        return if (raw.isBlank()) desktopCookie() else if (raw.contains("os=")) raw else "$raw; ${desktopCookie()}"
     }
 
-    private fun post(url: String, params: Map<String, String>, cookieOverride: String? = null): Request {
+    private fun post(url: String, params: Map<String, String>, cookieOverride: String? = null, ua: String = UA): Request {
         val form = FormBody.Builder()
         params.forEach { (k, v) -> form.add(k, v) }
-        return Request.Builder().url(url).header("User-Agent", UA).header("Referer", "https://music.163.com/")
+        return Request.Builder().url(url).header("User-Agent", ua).header("Referer", "https://music.163.com/")
             .header("Origin", "https://music.163.com").header("Cookie", cookieHeader(cookieOverride)).post(form.build()).build()
     }
 
@@ -120,16 +145,24 @@ object NeteaseEngine {
 
     suspend fun createQr(): NcmQrSession? = withContext(Dispatchers.IO) {
         runCatching {
-            http.newCall(post("https://music.163.com/api/login/qrcode/unikey", mapOf("type" to "1"), "os=pc")).execute().use { r ->
-                val j = JSONObject(r.body?.string().orEmpty()); val key = j.optString("unikey")
-                if (j.optInt("code") == 200 && key.isNotBlank()) NcmQrSession(key, "https://music.163.com/login?codekey=$key") else null
+            val ck = desktopCookie()
+            http.newCall(post("https://interface.music.163.com/api/login/qrcode/unikey", mapOf("type" to "3"), ck, ua = DESKTOP_UA)).execute().use { r ->
+                val j = JSONObject(r.body?.string().orEmpty())
+                val code = j.optInt("code", -1)
+                val key = j.optString("unikey")
+                if (code == 200 && key.isNotBlank()) {
+                    NcmQrSession(key, "https://music.163.com/login?codekey=$key")
+                } else {
+                    NcmQrSession("", "", errorCode = code, errorMessage = j.optString("message"))
+                }
             }
         }.getOrNull()
     }
 
     suspend fun pollQr(key: String): NcmQrPoll = withContext(Dispatchers.IO) {
         runCatching {
-            http.newCall(post("https://music.163.com/api/login/qrcode/check", mapOf("type" to "1", "key" to key), "os=pc")).execute().use { r ->
+            val ck = desktopCookie()
+            http.newCall(post("https://interface.music.163.com/api/login/qrcode/client/login", mapOf("type" to "3", "key" to key), ck, ua = DESKTOP_UA)).execute().use { r ->
                 val j = JSONObject(r.body?.string().orEmpty())
                 val merged = mergeCookies(j.optString("cookie"), r.headers("Set-Cookie"))
                 NcmQrPoll(j.optInt("code", -1), j.optString("message"), merged, j.optString("nickname"))
@@ -140,11 +173,13 @@ object NeteaseEngine {
     suspend fun verifyAndSaveCookie(cookie: String): NcmAccount = withContext(Dispatchers.IO) {
         if (extractCookieVal(cookie, "MUSIC_U").length < 10) return@withContext NcmAccount(false)
         runCatching {
-            http.newCall(post("https://music.163.com/api/nuser/account/get", emptyMap(), "$cookie; os=pc")).execute().use { r ->
+            http.newCall(post("https://interface.music.163.com/api/nuser/account/get", emptyMap(), desktopCookie(cookie), ua = DESKTOP_UA)).execute().use { r ->
                 val j = JSONObject(r.body?.string().orEmpty())
                 val acc = j.optJSONObject("account"); val prof = j.optJSONObject("profile")
                 val uid = acc?.optLong("id", 0L) ?: 0L; val anon = acc?.optBoolean("anonimousUser", true) ?: true
                 if (uid > 0L && !anon) {
+                    homeCache = null
+                    browseCache = null
                     val nick = prof?.optString("nickname").orEmpty().ifBlank { "网易云用户" }
                     val vip = if ((prof?.optInt("vipType", 0) ?: 0) > 0) "黑胶 VIP" else "普通会员"
                     prefs()?.edit {
@@ -172,31 +207,47 @@ object NeteaseEngine {
     }
 
     suspend fun home(): List<Pair<String, List<AlbumDto>>> = withContext(Dispatchers.IO) {
-        refreshTokenIfNeeded()
-        val sections = ArrayList<Pair<String, List<AlbumDto>>>()
-        val seenIds = HashSet<String>()
-        if (isLoggedIn()) {
-            val mine = userPlaylists().map { pl ->
-                AlbumDto(id = pl.id, title = pl.name, artistName = pl.curatorName ?: "网易云", artworkUrl = pl.artworkUrl, artworkBgColor = null, releaseDate = null, editorialNotes = pl.description)
-            }.filter { seenIds.add(it.id) }
-            if (mine.isNotEmpty()) sections.add("我的网易云歌单" to mine)
-        }
-        val recAll = personalizedPlaylists(30).filter { seenIds.add(it.id) }
-        if (recAll.isNotEmpty()) sections.add("网易云精选推荐" to recAll.take(15))
-        if (recAll.size > 15) sections.add("猜你喜欢歌单" to recAll.drop(15))
+        val now = System.currentTimeMillis()
+        homeCache?.let { (ts, cached) -> if (now - ts < CACHE_TTL_MS && cached.isNotEmpty()) return@withContext cached }
+        coroutineScope {
+            val refreshJob = async { refreshTokenIfNeeded() }
+            val mineDef = if (isLoggedIn()) async { userPlaylists() } else null
+            val recDef = async { personalizedPlaylists(30) }
+            refreshJob.await()
 
-        sections
+            val sections = ArrayList<Pair<String, List<AlbumDto>>>()
+            val seenIds = HashSet<String>()
+            val mineRaw = mineDef?.await().orEmpty()
+            if (mineRaw.isNotEmpty()) {
+                val mine = mineRaw.map { pl ->
+                    AlbumDto(id = pl.id, title = pl.name, artistName = pl.curatorName ?: "网易云", artworkUrl = pl.artworkUrl, artworkBgColor = null, releaseDate = null, editorialNotes = pl.description)
+                }.filter { seenIds.add(it.id) }
+                if (mine.isNotEmpty()) sections.add("我的网易云歌单" to mine)
+            }
+            val recAll = recDef.await().filter { seenIds.add(it.id) }
+            if (recAll.isNotEmpty()) sections.add("网易云精选推荐" to recAll.take(15))
+            if (recAll.size > 15) sections.add("猜你喜欢歌单" to recAll.drop(15))
+            if (sections.isNotEmpty()) homeCache = System.currentTimeMillis() to sections
+            sections
+        }
     }
 
     suspend fun browse(): List<HomeSection> = withContext(Dispatchers.IO) {
-        val seenIds = HashSet<String>()
-        val out = ArrayList<HomeSection>()
-        val charts = toplistPlaylists().filter { seenIds.add(it.id) }
-        if (charts.isNotEmpty()) out.add(HomeSection("网易云排行榜", charts))
-        val rec = personalizedPlaylists(30).filter { seenIds.add(it.id) }
-        if (rec.isNotEmpty()) out.add(HomeSection("推荐歌单", rec.take(15)))
-        if (rec.size > 15) out.add(HomeSection("更多精选", rec.drop(15)))
-        out
+        val now = System.currentTimeMillis()
+        browseCache?.let { (ts, cached) -> if (now - ts < CACHE_TTL_MS && cached.isNotEmpty()) return@withContext cached }
+        coroutineScope {
+            val chartsDef = async { toplistPlaylists() }
+            val recDef = async { personalizedPlaylists(30) }
+            val seenIds = HashSet<String>()
+            val out = ArrayList<HomeSection>()
+            val charts = chartsDef.await().filter { seenIds.add(it.id) }
+            if (charts.isNotEmpty()) out.add(HomeSection("网易云排行榜", charts))
+            val rec = recDef.await().filter { seenIds.add(it.id) }
+            if (rec.isNotEmpty()) out.add(HomeSection("推荐歌单", rec.take(15)))
+            if (rec.size > 15) out.add(HomeSection("更多精选", rec.drop(15)))
+            if (out.isNotEmpty()) browseCache = System.currentTimeMillis() to out
+            out
+        }
     }
 
     suspend fun userPlaylists(): List<PlaylistDto> = withContext(Dispatchers.IO) {
