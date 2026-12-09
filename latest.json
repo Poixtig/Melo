@@ -1,8 +1,8 @@
 {
-  "versionName": "0.3.5",
-  "versionCode": 17,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.5/Melo-v0.3.5-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.5/Melo-v0.3.5-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.5",
-  "notes": "Melo v0.3.5：\n1. QQ 音乐批量 vkey 解析提速：将最高 7 次串行音质探测合并为单次批量请求，并为 QQ / 网易云接口补齐 10s callTimeout 防止弱网假死；\n2. 播放器起播与内存优化：主播放器起播缓冲从 2.5s 压降至 650ms、跨淡出降至 500ms、HTTP 超时从 60s 收紧至 10s/15s，192 MB 低内存设备缓冲上限自动收敛至 16 MB，切歌出声速度显著提升；\n3. 架构解耦：将 PlayerViewModel 中的 ExoPlayer 工厂与 17 项设置动作独立拆分为 PlayerExoFactory 与 PlayerSettingsActions，并新增 AudioQualityTracker 实时追踪实际命中的音质（Hi-Res / SQ / HQ / 128k）；\n4. 全站 100% 黑白透明柔光玻璃视觉统一与动效升级：清除 AppShell 残留暗红横幅与其余页面红字提示，播放页新增极简音质小徽章与封面切歌弹性入场动画，歌单行聚焦增加 130ms 平滑过渡，队列补齐 140ms 上下键防抖。"
+  "versionName": "0.3.6",
+  "versionCode": 18,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.6/Melo-v0.3.6-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.6/Melo-v0.3.6-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.6",
+  "notes": "Melo v0.3.6（Apple HIG Liquid Glass 合规升级）：\n1. 严格区分功能层与内容层、杜绝玻璃叠玻璃：将顶栏激活胶囊、弹窗按钮、列表焦点行与侧边栏选中态改为高对比纯色实心材质，仅在悬浮导航胶囊、模态对话框与轻提示外框保留 Liquid Glass；\n2. 新增「降低透明度（Reduce Transparency）」无障碍开关：可在 设置 > 外观 中一键将所有半透明液态玻璃降级为纯色高对比表面；\n3. 对比度达标 WCAG AA（>= 4.5:1）：强化轻提示遮罩底色（0xB8000000）与浅色模式次级文字对比度，在高亮封面背景下依然清晰易读。"
 }

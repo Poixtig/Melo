@@ -169,6 +169,12 @@ fun DevMenuScreen(
                         { AppPalette.setDark(ctx, false) },
                         { AppPalette.setDark(ctx, true) },
                         decEnabled = dark, incEnabled = !dark)
+                    SettingDivider()
+                    Toggle(
+                        tx("降低透明度", "Reduce Transparency"),
+                        AppPalette.reduceTransparency,
+                        tx("将导航胶囊、弹窗等液态玻璃降级为高对比纯色表面（遵循 Apple HIG 无障碍规范）", "Replace translucent Liquid Glass surfaces with high-contrast solid fills")
+                    ) { AppPalette.setReduceTransparency(ctx, !AppPalette.reduceTransparency) }
                 }
             }
             item {

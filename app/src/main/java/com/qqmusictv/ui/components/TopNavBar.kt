@@ -138,15 +138,26 @@ fun TopNavBar(
     // while the complete header still occupies 70dp and never pushes the page down.
     Box(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 18.dp, bottom = 2.dp),
         contentAlignment = Alignment.Center) {
-        val glassCapsuleBg = Brush.verticalGradient(
-            listOf(
-                com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xE03A3D48), Color(0xD8262A36)),
-                com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xEA2B2D36), Color(0xE8161922))
+        val reduceTransparency = com.qqmusictv.ui.theme.AppPalette.reduceTransparency
+        val glassCapsuleBg = if (reduceTransparency) {
+            androidx.compose.ui.graphics.SolidColor(
+                com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF282A32), Color(0xFF161820))
             )
-        )
-        val glassCapsuleRim = Brush.verticalGradient(
-            listOf(Color(0x4DFFFFFF), Color(0x14FFFFFF))
-        )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xE63A3D48), Color(0xE0262A36)),
+                    com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xF02B2D36), Color(0xEE161922))
+                )
+            )
+        }
+        val glassCapsuleRim = if (reduceTransparency) {
+            androidx.compose.ui.graphics.SolidColor(Color(0x38FFFFFF))
+        } else {
+            Brush.verticalGradient(
+                listOf(Color(0x4DFFFFFF), Color(0x14FFFFFF))
+            )
+        }
         Box(Modifier.testTag("topNavCapsule")
             .clip(shape)
             .background(glassCapsuleBg, shape)
