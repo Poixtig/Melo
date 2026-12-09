@@ -1,8 +1,8 @@
 {
-  "versionName": "0.3.3",
-  "versionCode": 15,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.3/Melo-v0.3.3-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.3/Melo-v0.3.3-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.3",
-  "notes": "Melo v0.3.3：\n1. 全面升级 Apple Music Liquid Glass 柔光玻璃视觉规范：暗色画布统一为纯黑 #000000，顶部导航胶囊、资料库侧边栏选中态、退出/更新/诊断弹窗按钮、设置列表与曲末「下一首」浮层全面采用半透明柔光玻璃 + 顶光细描边，彻底消除 Mini LED HDR 下的纯白过曝与割裂感；\n2. 新增正在播放页沉浸态遥控器快捷手势：双击右键切下一首、双击左键切上一首，长按左右键连续快进/后退并显示柔光玻璃进度条浮层；\n3. 从代码层面彻底移除「更换应用图标」及冗余旧图标资源，默认固定当前白底黑音符图标（保留桌面快捷方式兼容）；\n4. 从代码层面移除「开发者选项」，并将完整诊断日志包（melo_debug_*.zip，含崩溃、网络日志与 logcat）整合至「关于 -> 扫码导出诊断报告」；\n5. 修复流光背景在 120Hz 高刷电视上无节流渲染导致的 GPU QueueBuffer 超时掉帧问题。"
+  "versionName": "0.3.4",
+  "versionCode": 16,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.4/Melo-v0.3.4-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.4/Melo-v0.3.4-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.4",
+  "notes": "Melo v0.3.4：\n1. 正在播放页交互彻底去冗余：删除 v0.3.3 额外叠加的浮动进度条与切歌胶囊，改为直接复用播放器原生进度条与上/下一首按钮；\n2. 沉浸态快捷手势直连原生控件：双击左/右键切上/下一首并唤醒原生控制栏，对应原生切歌按钮触发脉冲高亮反馈；长按左/右键直接驱动原生进度条实时快退/快进（轨道平滑加粗、时间实时刷新），松手提交定位，并将单击判定窗口收紧至 180ms 提升跟手度；\n3. 全站 UI 视觉重构为黑白透明柔光玻璃风格：全面移除红色强调色，统一采用纯黑/纯白/半透明玻璃层级与高对比度文字配对；\n4. 升级 GitHub Actions 构建工作流至 Node.js 24 原生版本（checkout@v6、setup-java@v5、setup-gradle@v5、upload-artifact@v6）。"
 }

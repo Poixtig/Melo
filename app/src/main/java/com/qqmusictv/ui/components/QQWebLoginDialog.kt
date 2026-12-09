@@ -282,7 +282,7 @@ private fun LoginTabButton(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         shape = ClickableSurfaceDefaults.shape(ContentActionShape),
         colors = contentActionColors(
-            if (active) AppPalette.adaptive(Color(0xFFFA243C), Color(0xFFFA243C))
+            if (active) AppPalette.accent
             else AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)),
         ),
         border = contentActionBorder(),

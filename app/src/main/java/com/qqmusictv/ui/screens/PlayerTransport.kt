@@ -7,7 +7,11 @@ import com.qqmusictv.ui.components.TouchSurface as Surface
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -79,10 +83,13 @@ internal fun PlayerProgressBar(
     player: androidx.media3.common.Player,
     visualScale: Float = 1f,
     loading: Boolean = false,
+    externalScrubMs: Long? = null,
 ) {
     val smoothProgressMs = progressState.value
     val duration = song.durationMs.takeIf { it > 0 } ?: 1L
-    val progress = (smoothProgressMs.toFloat() / duration).coerceIn(0f, 1f)
+    val isExternalScrub = externalScrubMs != null
+    val displayMs = externalScrubMs ?: smoothProgressMs
+    val progress = (displayMs.toFloat() / duration).coerceIn(0f, 1f)
     var seekBarFocused by remember { mutableStateOf(false) }
     var scrubMs by remember(song.id) { mutableLongStateOf(smoothProgressMs) }
     // Keep scrub cursor in sync with playback when not focused
@@ -124,8 +131,12 @@ internal fun PlayerProgressBar(
                 },
         ) {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)) {
-                val trackHeight = if (seekBarFocused) 6.dp else 4.dp
-                Box(Modifier.fillMaxWidth().height(trackHeight), contentAlignment = Alignment.Center) {
+                val trackHeight by animateDpAsState(
+                    targetValue = if (seekBarFocused || isExternalScrub) 6.dp else 4.dp,
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 500f),
+                    label = "trackHeight",
+                )
+                Box(Modifier.fillMaxWidth().height(6.dp * visualScale), contentAlignment = Alignment.Center) {
                     val trackModifier = Modifier.fillMaxWidth().height(trackHeight * visualScale).clip(RoundedCornerShape(3.dp))
                     if (loading) com.qqmusictv.ui.components.PlayerLoadingTrack(trackModifier)
                     else Box(modifier = trackModifier.background(Color(0x44FFFFFF))) {
@@ -142,10 +153,10 @@ internal fun PlayerProgressBar(
     Row(Modifier.fillMaxWidth().heightIn(min = timeHeight), Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (seekBarFocused) formatMs(scrubMs) else formatMs(smoothProgressMs),
-            style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 11.sp * visualScale, color = if (seekBarFocused) Color.White else PlayerSecondaryColor)
+            if (seekBarFocused) formatMs(scrubMs) else formatMs(displayMs),
+            style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 11.sp * visualScale, color = if (seekBarFocused || isExternalScrub) Color.White else PlayerSecondaryColor)
         )
-        Text("−" + formatMs((song.durationMs - smoothProgressMs).coerceAtLeast(0)), style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 11.sp * visualScale, color = PlayerSecondaryColor))
+        Text("−" + formatMs((song.durationMs - displayMs).coerceAtLeast(0)), style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 11.sp * visualScale, color = if (isExternalScrub) Color.White else PlayerSecondaryColor))
     }
 }
 
@@ -166,9 +177,15 @@ internal fun TransportButton(
     visualScale: Float = 1f,
     inactiveColor: Color = Color.White,
     active: Boolean = false,
+    pulsing: Boolean = false,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
+    val pulseScale by animateFloatAsState(
+        targetValue = if (pulsing) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+        label = "transportPulse",
+    )
     val btnSize = if (large) 58.dp else 46.dp
     // SF Symbols sit inside an optical bounding box (~30% padding), so they render smaller than the
     // old edge-to-edge Canvas glyphs at the same size — bump to compensate and read as platform-sized.
@@ -179,13 +196,13 @@ internal fun TransportButton(
         onClick = onClick,
         shape  = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor        = Color.Transparent,
-            focusedContainerColor = Color(0x22FFFFFF),
+            containerColor        = if (pulsing) Color(0x2EFFFFFF) else Color.Transparent,
+            focusedContainerColor = Color(0x28FFFFFF),
         ),
         scale  = ClickableSurfaceDefaults.scale(focusedScale = 1.10f),
         glow   = ClickableSurfaceDefaults.glow(glow = Glow.None, focusedGlow = Glow.None, pressedGlow = Glow.None),
         border = ClickableSurfaceDefaults.border(border = noBorder, focusedBorder = noBorder),
-        modifier = modifier.size(btnSize).semantics {
+        modifier = modifier.graphicsLayer { scaleX = pulseScale; scaleY = pulseScale }.size(btnSize).semantics {
             contentDescription = when (icon) {
                 TransportIcon.Play -> tr(R.string.msg_001)
                 TransportIcon.Pause -> tr(R.string.msg_000)
@@ -207,7 +224,7 @@ internal fun TransportButton(
                 )
                 alpha
             } else 1f
-            val ink = if (active || pressed) Color.White else inactiveColor
+            val ink = if (active || pressed || pulsing) Color.White else inactiveColor
             val color = ink.copy(alpha = ink.alpha * breath)
             // SF Symbol transport glyphs (same set as the rest of the app).
             val glyph = when (icon) {

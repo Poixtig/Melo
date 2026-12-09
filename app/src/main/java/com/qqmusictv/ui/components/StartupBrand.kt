@@ -89,7 +89,7 @@ fun StartupBrand(modifier: Modifier = Modifier) {
                 .alpha(iconAlpha * 0.55f)
                 .background(
                     Brush.radialGradient(
-                        listOf(Color(0x5520B8FF), Color(0x28FA2D48), Color.Transparent)
+                        listOf(Color(0x38FFFFFF), Color(0x14FFFFFF), Color.Transparent)
                     ),
                     CircleShape
                 )

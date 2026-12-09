@@ -169,27 +169,28 @@ fun NowPlayingScreen(
     LaunchedEffect(chromeVisible) { navVm.setPlayerChromeVisible(chromeVisible) }
     // Transient queue closes first; the shell then returns to the exact source entry.
 
-    // 沉浸态遥控器手势状态：双击左右切歌，长按左右连续快进/后退
+    // 沉浸态遥控器手势状态：直接复用原生进度条与左/右切歌按钮（无额外悬浮 UI）
     var pendingTapDir by remember { mutableIntStateOf(0) }
     var pendingTapJob by remember { mutableStateOf<Job?>(null) }
     var seekJob by remember { mutableStateOf<Job?>(null) }
     var isHoldingSeek by remember { mutableStateOf(false) }
-    var seekDir by remember { mutableIntStateOf(0) }
-    var seekPreviewMs by remember { mutableLongStateOf(0L) }
-    var seekDeltaMs by remember { mutableLongStateOf(0L) }
-    var gestureToastText by remember { mutableStateOf<String?>(null) }
-    var gestureToastJob by remember { mutableStateOf<Job?>(null) }
+    var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
+    var pulseTransport by remember { mutableStateOf<TransportIcon?>(null) }
+    var pulseJob by remember { mutableStateOf<Job?>(null) }
 
-    fun showGestureToast(text: String) {
-        gestureToastJob?.cancel()
-        gestureToastText = text
-        gestureToastJob = scope.launch {
-            delay(1400L)
-            gestureToastText = null
+    fun triggerTransportPulse(icon: TransportIcon) {
+        pulseJob?.cancel()
+        pulseTransport = icon
+        chromeVisible = true
+        navVm.setPlayerChromeVisible(true)
+        lastInteractionMs = System.currentTimeMillis()
+        pulseJob = scope.launch {
+            delay(550L)
+            pulseTransport = null
         }
     }
 
-    DisposableEffect(active, chromeVisible, song?.id) {
+    DisposableEffect(active, song?.id) {
         onDispose {
             pendingTapJob?.cancel()
             pendingTapJob = null
@@ -197,7 +198,10 @@ fun NowPlayingScreen(
             seekJob?.cancel()
             seekJob = null
             isHoldingSeek = false
-            seekDir = 0
+            seekPreviewMs = null
+            pulseJob?.cancel()
+            pulseJob = null
+            pulseTransport = null
         }
     }
 
@@ -207,31 +211,32 @@ fun NowPlayingScreen(
             // The wake-up gate belongs only to the player, never to the floating tabs.
             .onPreviewKeyEvent { event ->
                 val isHorizontal = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
-                if (active && !chromeVisible && song != null && !showSongDestinations && !showLyricsMenu && isHorizontal) {
+                if (active && (!chromeVisible || isHoldingSeek) && song != null && !showSongDestinations && !showLyricsMenu && isHorizontal) {
                     val dir = if (event.key == Key.DirectionRight) 1 else -1
                     val duration = song.durationMs.takeIf { it > 0L } ?: 0L
                     when (event.type) {
                         KeyEventType.KeyDown -> {
-                            if (event.nativeKeyEvent.repeatCount == 0) {
+                            if (event.nativeKeyEvent.repeatCount == 0 && !isHoldingSeek) {
                                 seekJob?.cancel()
                                 seekJob = scope.launch {
-                                    delay(340L)
+                                    delay(280L)
                                     pendingTapJob?.cancel()
                                     pendingTapJob = null
                                     pendingTapDir = 0
                                     if (duration > 0L) {
                                         isHoldingSeek = true
-                                        seekDir = dir
-                                        val startMs = smoothProgress.value.coerceIn(0L, duration)
-                                        var targetMs = startMs
+                                        chromeVisible = true
+                                        navVm.setPlayerChromeVisible(true)
+                                        lastInteractionMs = System.currentTimeMillis()
+                                        var targetMs = smoothProgress.value.coerceIn(0L, duration)
                                         var heldMs = 0L
                                         while (true) {
                                             val step = if (heldMs >= 2_000L) 10_000L else 5_000L
                                             targetMs = (targetMs + dir * step).coerceIn(0L, duration)
                                             seekPreviewMs = targetMs
-                                            seekDeltaMs = targetMs - startMs
-                                            delay(180L)
-                                            heldMs += 180L
+                                            lastInteractionMs = System.currentTimeMillis()
+                                            delay(160L)
+                                            heldMs += 160L
                                         }
                                     }
                                 }
@@ -244,27 +249,27 @@ fun NowPlayingScreen(
                             if (isHoldingSeek) {
                                 val commitMs = seekPreviewMs
                                 isHoldingSeek = false
-                                seekDir = 0
-                                if (duration > 0L) playerVm.player.seekTo(commitMs)
+                                seekPreviewMs = null
+                                lastInteractionMs = System.currentTimeMillis()
+                                if (commitMs != null && duration > 0L) playerVm.player.seekTo(commitMs)
                                 return@onPreviewKeyEvent true
                             }
                             if (pendingTapDir == dir) {
                                 pendingTapJob?.cancel()
                                 pendingTapJob = null
                                 pendingTapDir = 0
-                                val en = com.qqmusictv.i18n.AppLanguage.code == "en"
                                 if (dir == 1) {
                                     playerVm.next()
-                                    showGestureToast(if (en) "Next track" else "下一首")
+                                    triggerTransportPulse(TransportIcon.Next)
                                 } else {
                                     playerVm.prev()
-                                    showGestureToast(if (en) "Previous track" else "上一首")
+                                    triggerTransportPulse(TransportIcon.Prev)
                                 }
                             } else {
                                 pendingTapJob?.cancel()
                                 pendingTapDir = dir
                                 pendingTapJob = scope.launch {
-                                    delay(260L)
+                                    delay(180L)
                                     if (pendingTapDir == dir && !isHoldingSeek) {
                                         pendingTapDir = 0
                                         chromeVisible = true
@@ -414,16 +419,17 @@ fun NowPlayingScreen(
                         Spacer(Modifier.height(0.dp))
                         Column(Modifier.fillMaxWidth().graphicsLayer { alpha = chromeAlpha * contentAlpha }) {
                             PlayerProgressBar(smoothProgress, song, playFocus, playerVm.player,
-                                visualScale = UnderCoverVisualScale, loading = state.isLoading && !state.isPlaying)
+                                visualScale = UnderCoverVisualScale, loading = state.isLoading && !state.isPlaying,
+                                externalScrubMs = seekPreviewMs)
                             Spacer(Modifier.height(12.dp))
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                                 PlayerFavoriteButton(enabled=state.stationLaunch==null,visualScale=UnderCoverVisualScale) {playerVm.addToLibrary(song)}
-                                TransportButton(TransportIcon.Prev, playerVm::prev, visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor)
+                                TransportButton(TransportIcon.Prev, playerVm::prev, visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor, pulsing = pulseTransport == TransportIcon.Prev)
                                 TransportButton(if (state.isPlaying) TransportIcon.Pause else TransportIcon.Play,
                                     playerVm::togglePlayPause, large = true, loading = state.isLoading && !state.isPlaying,
                                     active = state.isPlaying,
                                     modifier = Modifier.focusRequester(playFocus), visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor)
-                                TransportButton(TransportIcon.Next, playerVm::next, visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor)
+                                TransportButton(TransportIcon.Next, playerVm::next, visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor, pulsing = pulseTransport == TransportIcon.Next)
                                 PlaybackOrderButton(state.playbackOrder(),visualScale=UnderCoverVisualScale,
                                     onClick=playerVm::cyclePlaybackOrder)
                             }
@@ -466,102 +472,6 @@ fun NowPlayingScreen(
             (state.userQueue.firstOrNull() ?: state.queue.getOrNull(state.queueIndex + 1))?.title, song.id, visible = chromeVisible,
         )
         }
-        // 沉浸态手势反馈 HUD（快进/后退进度条或双击切歌轻提示）
-        if (isHoldingSeek && song != null && song.durationMs > 0L) {
-            ImmersiveSeekHud(
-                previewMs = seekPreviewMs,
-                durationMs = song.durationMs,
-                deltaMs = seekDeltaMs,
-                forward = seekDir >= 0,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp),
-            )
-        } else if (gestureToastText != null) {
-            ImmersiveGesturePill(
-                text = gestureToastText!!,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp),
-            )
-        }
-    }
-}
-
-private fun formatGestureTime(ms: Long): String {
-    val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    return "%d:%02d".format(java.util.Locale.ROOT, totalSec / 60L, totalSec % 60L)
-}
-
-@Composable
-private fun ImmersiveSeekHud(
-    previewMs: Long,
-    durationMs: Long,
-    deltaMs: Long,
-    forward: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val pillShape = RoundedCornerShape(22.dp)
-    val fraction = (previewMs.toFloat() / durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
-    val deltaSec = deltaMs / 1000L
-    val deltaLabel = if (deltaSec >= 0) "+${deltaSec}s" else "${deltaSec}s"
-    Column(
-        modifier = modifier
-            .widthIn(min = 280.dp, max = 360.dp)
-            .clip(pillShape)
-            .background(com.qqmusictv.ui.theme.MeloGlass.toastScrim, pillShape)
-            .background(com.qqmusictv.ui.theme.MeloGlass.toastGlassFill, pillShape)
-            .border(1.dp, com.qqmusictv.ui.theme.MeloGlass.toastGlassRim, pillShape)
-            .padding(horizontal = 22.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(if (forward) "»" else "«", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFA243C))
-            Text(
-                "${formatGestureTime(previewMs)} / ${formatGestureTime(durationMs)}",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
-            )
-            Text(
-                deltaLabel,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xCCFFFFFF),
-            )
-        }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color(0x38FFFFFF))
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(fraction)
-                    .fillMaxHeight()
-                    .background(Color.White, RoundedCornerShape(50))
-            )
-        }
-    }
-}
-
-@Composable
-private fun ImmersiveGesturePill(text: String, modifier: Modifier = Modifier) {
-    val pillShape = RoundedCornerShape(50)
-    Row(
-        modifier = modifier
-            .clip(pillShape)
-            .background(com.qqmusictv.ui.theme.MeloGlass.toastScrim, pillShape)
-            .background(com.qqmusictv.ui.theme.MeloGlass.toastGlassFill, pillShape)
-            .border(1.dp, com.qqmusictv.ui.theme.MeloGlass.toastGlassRim, pillShape)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        com.qqmusictv.ui.components.Icon(Glyph.PLAY, size = 14.dp, color = Color(0xFFFA243C))
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 

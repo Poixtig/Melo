@@ -61,7 +61,7 @@ fun ArtistDetailScreen(
     FadeThrough(state, modifier = modifier.fillMaxSize(), contentKey = { when { it.isLoading -> "loading"; it.error != null -> "error"; else -> "content" } }) { state ->
         if (state.isLoading) {
             Box(Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012))), Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFFFA243C))
+                CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
             }
             return@FadeThrough
         }
@@ -117,7 +117,7 @@ fun ArtistDetailScreen(
                 item { SectionTitle(tr(R.string.msg_097)) }
                 tabReturnItem(firstInteractive.claim()) {
                     Row(Modifier.padding(start = pageHorizontalInset, end = pageHorizontalInset, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PillButton(com.qqmusictv.ui.components.Glyph.PLAY, tr(R.string.msg_001), Color(0xFFFA243C), modifier = playEntryFocus) { playerVm.playAlbum(state.topSongs, 0) }
+                        PillButton(com.qqmusictv.ui.components.Glyph.PLAY, tr(R.string.msg_001), com.qqmusictv.ui.theme.AppPalette.accent, modifier = playEntryFocus) { playerVm.playAlbum(state.topSongs, 0) }
                         PillButton(com.qqmusictv.ui.components.Glyph.SHUFFLE, tr(R.string.msg_098), com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))) { playerVm.playAlbum(state.topSongs, state.topSongs.indices.randomOrNull() ?: 0, shuffle = true) }
                         PillButton(com.qqmusictv.ui.components.Glyph.RADIO, tr(R.string.msg_099), com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))) { val request = playerVm.reserveStationRequest("artist-station:${state.name}", tr(R.string.msg_033, state.name), state.artworkUrl?.replace("{w}", "600")?.replace("{h}", "600")?.replace("{f}", "jpg")); val job = vm.playStation { songs -> playerVm.playAlbumIfCurrent(request, songs) }; playerVm.watchStationRequest(request, job) }
                     }

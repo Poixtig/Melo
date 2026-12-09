@@ -59,7 +59,7 @@ fun RadioScreen(playerVm: PlayerViewModel, modifier: Modifier = Modifier, onRetu
                 BasicTextField(
                     value = state.query, onValueChange = vm::onQueryChange, singleLine = true,
                     textStyle = TextStyle(color = com.qqmusictv.ui.theme.AppPalette.primary, fontSize = 14.sp),
-                    cursorBrush = SolidColor(Color(0xFFFA243C)),
+                    cursorBrush = SolidColor(com.qqmusictv.ui.theme.AppPalette.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { vm.search() }),
                     modifier = Modifier.weight(1f),
@@ -90,7 +90,7 @@ fun RadioScreen(playerVm: PlayerViewModel, modifier: Modifier = Modifier, onRetu
                     BasicTextField(
                         value = addDraft, onValueChange = { addDraft = it }, singleLine = true,
                         textStyle = TextStyle(color = com.qqmusictv.ui.theme.AppPalette.primary, fontSize = 13.sp),
-                        cursorBrush = SolidColor(Color(0xFFFA243C)),
+                        cursorBrush = SolidColor(com.qqmusictv.ui.theme.AppPalette.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = {
                             vm.addCountry(addDraft); addDraft = ""; adding = false
@@ -110,14 +110,14 @@ fun RadioScreen(playerVm: PlayerViewModel, modifier: Modifier = Modifier, onRetu
 
         state.correctionNote?.let {
             Spacer(Modifier.height(6.dp))
-            Text(tr(R.string.msg_112, it), fontSize = 11.sp, color = Color(0xFFFA243C))
+            Text(tr(R.string.msg_112, it), fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.accent)
         }
 
         Spacer(Modifier.height(12.dp))
 
         FadeThrough(state, modifier = Modifier.fillMaxSize(), contentKey = { when { it.loading && it.stations.isEmpty() -> "loading"; it.stations.isEmpty() -> "empty"; else -> "${it.activeCountry}-${it.loading}" } }) { state ->
             if (state.loading && state.stations.isEmpty()) {
-                Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Color(0xFFFA243C)) }
+                Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent) }
             } else if (state.stations.isEmpty()) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) { Text(tr(R.string.msg_113), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 14.sp) }
             } else {
@@ -155,7 +155,7 @@ private fun StationRow(st: RadioStation, onClick: () -> Unit) {
                 ).joinToString(" · ")
                 if (sub.isNotEmpty()) Text(sub, fontSize = 10.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
             }
-            com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.PLAY, size = 13.dp, color = Color(0xFFFA243C))
+            com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.PLAY, size = 13.dp, color = com.qqmusictv.ui.theme.AppPalette.accent)
         }
     }
 }
@@ -180,11 +180,11 @@ private fun SelChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-        colors = com.qqmusictv.ui.components.contentActionColors(if (selected) Color(0xFFFA243C) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))),
+        colors = com.qqmusictv.ui.components.contentActionColors(if (selected) com.qqmusictv.ui.theme.AppPalette.accent else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))),
         border = com.qqmusictv.ui.components.contentActionBorder(RoundedCornerShape(50)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
     ) {
-        Text(label, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        Text(label, fontSize = 12.sp, color = if (selected) com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent) else com.qqmusictv.ui.theme.AppPalette.primary, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
     }
 }

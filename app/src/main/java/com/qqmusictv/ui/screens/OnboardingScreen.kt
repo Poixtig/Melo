@@ -34,7 +34,7 @@ import com.qqmusictv.ui.viewmodel.OnboardingViewModel
 import kotlin.math.hypot
 
 /** QQ brand green: the primary button's color, and what the entry reveal expands into. */
-private val QQGreen = Color(0xFFFA243C)
+private val QQGreen = Color.White
 
 /** First-run login: scan QQ/WeChat right on this screen, or skip into preview mode. Either
  *  way the app is entered through a green circle that grows from the tapped button until it

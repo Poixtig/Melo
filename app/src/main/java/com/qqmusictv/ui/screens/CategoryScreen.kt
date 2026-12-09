@@ -76,7 +76,7 @@ internal fun CategoryContent(
         Box(Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012)))) {
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    CircularProgressIndicator(color = Color(0xFFFA243C))
+                    CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
                 }
                 state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                     Text(tr(R.string.msg_166), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 15.sp)

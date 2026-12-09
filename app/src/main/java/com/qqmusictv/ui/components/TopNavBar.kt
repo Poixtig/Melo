@@ -61,7 +61,7 @@ private fun EqBars(beatAnalyzer: com.qqmusictv.media.BeatAnalyzer?) {
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(12.dp).testTag("dynamicPlayingIndicator")) {
         listOf(w1, w2, w3).forEach { wob ->
             val frac = (wob * 0.28f + punch * 0.9f).coerceIn(0.18f, 1f)
-            Box(Modifier.width(2.dp).fillMaxHeight(frac).clip(RoundedCornerShape(1.dp)).background(Color(0xFFFA243C)))
+            Box(Modifier.width(2.dp).fillMaxHeight(frac).clip(RoundedCornerShape(1.dp)).background(com.qqmusictv.ui.theme.AppPalette.accent))
         }
     }
 }

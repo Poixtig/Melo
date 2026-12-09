@@ -155,7 +155,7 @@ fun PlaylistDetailScreen(
             Text(playlistName, fontSize = 26.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, fontWeight = FontWeight.Bold,
                 lineHeight = 32.sp, maxLines = 2)
             if (state.curatorName.isNotEmpty())
-                Text(state.curatorName, fontSize = 15.sp, color = Color(0xFFFA243C), modifier = Modifier.padding(top = 4.dp))
+                Text(state.curatorName, fontSize = 15.sp, color = com.qqmusictv.ui.theme.AppPalette.accent, modifier = Modifier.padding(top = 4.dp))
             if (state.tracks.isNotEmpty())
                 Text(com.qqmusictv.i18n.AppLanguage.quantity(R.plurals.song_count, state.tracks.size), fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), modifier = Modifier.padding(top = 4.dp))
         }
@@ -170,7 +170,7 @@ fun PlaylistDetailScreen(
                 }) }) { (state, sortedTracks) ->
                 when {
                     state.loading && state.tracks.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        CircularProgressIndicator(color = Color(0xFFFA243C))
+                        CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
                     }
                     state.tracks.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                         Text(tr(R.string.msg_127), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 14.sp)
@@ -190,7 +190,7 @@ fun PlaylistDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                PillButton(Glyph.PLAY, tr(R.string.msg_001), Color(0xFFFA243C), modifier = playEntryFocus) {
+                                PillButton(Glyph.PLAY, tr(R.string.msg_001), com.qqmusictv.ui.theme.AppPalette.accent, modifier = playEntryFocus) {
                                     playerVm.playAlbum(sortedTracks, 0)   // mixed queue; videos route to the video player
                                 }
                                 PillButton(Glyph.SHUFFLE, tr(R.string.msg_098), com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))) {
@@ -343,7 +343,7 @@ private fun PlaylistSortRow(label: String, selected: Boolean, modifier: Modifier
             Text(label, fontSize = 14.sp, color = com.qqmusictv.ui.theme.AppPalette.primary,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f))
-            if (selected) Text("✓", fontSize = 15.sp, color = Color(0xFFFA243C))
+            if (selected) Text("✓", fontSize = 15.sp, color = com.qqmusictv.ui.theme.AppPalette.accent)
         }
     }
 }
@@ -392,7 +392,7 @@ private fun LazyListScope.trackItems(tracks: List<Song>, playerVm: PlayerViewMod
                     Text(subtitle, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                 }
                 if (song.isMusicVideo) {
-                    Box(Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFFA243C)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xB8000000)).padding(horizontal = 6.dp, vertical = 2.dp)) {
                         Text("MV", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 } else {

@@ -37,7 +37,7 @@ internal fun ConfirmationDialog(
 ) {
     val initialFocus = remember { FocusRequester() }
     val dialogShape = RoundedCornerShape(24.dp)
-    val isDanger = confirmColor == AppPalette.accent || confirmColor == Color(0xFFB22222) || confirmColor == Color(0xFFFA243C)
+    val isDanger = confirmColor == AppPalette.accent || confirmColor == Color(0xFFB22222)
     MotionDialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.menuInitialFocus(initialFocus).width(440.dp).testTag("confirmationDialog")
@@ -71,7 +71,7 @@ internal fun ConfirmationDialog(
 
 @Composable
 internal fun ExitAppDialog(onDismiss: () -> Unit, onExit: () -> Unit) {
-    ConfirmationDialog(tr(R.string.msg_299), tr(R.string.msg_231), tr(R.string.msg_300), onDismiss, onExit, Color(0xFFFA243C), focusConfirm = true)
+    ConfirmationDialog(tr(R.string.msg_299), tr(R.string.msg_231), tr(R.string.msg_300), onDismiss, onExit, AppPalette.accent, focusConfirm = true)
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -96,6 +96,7 @@ private fun ConfirmationButton(
         else -> MeloGlass.buttonUnfocusedRim()
     }
     val ink = when {
+        isDanger && focused -> AppPalette.adaptive(Color.White, Color(0xFF111113))
         isDanger -> Color.White
         focused -> Color.White
         else -> AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFE5E5EA))

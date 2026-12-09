@@ -155,7 +155,7 @@ internal fun NpMenuItem(
                 com.qqmusictv.ui.components.Icon(
                     com.qqmusictv.ui.components.Glyph.CHECK,
                     size = 15.dp,
-                    color = Color(0xFFFA243C),
+                    color = Color.White,
                 )
             }
         }

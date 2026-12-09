@@ -197,7 +197,7 @@ fun NeteaseQrLoginDialog(
                         modifier = Modifier.focusRequester(refreshFocus),
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Color(0xFFFA2D48),
+                            containerColor = Color(0x38FFFFFF),
                             focusedContainerColor = Color.White,
                             contentColor = Color.White,
                             focusedContentColor = Color(0xFF141519)

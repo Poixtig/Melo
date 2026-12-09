@@ -96,7 +96,7 @@ internal fun BoxScope.NextUpToast(progressState: androidx.compose.runtime.State<
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.PLAY, size = 14.dp, color = Color(0xFFFA243C))
+        com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.PLAY, size = 14.dp, color = Color.White)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 tr(R.string.msg_283),

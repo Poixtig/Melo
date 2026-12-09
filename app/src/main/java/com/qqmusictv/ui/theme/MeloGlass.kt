@@ -51,21 +51,29 @@ object MeloGlass {
         Brush.verticalGradient(listOf(Color(0x44FFFFFF), Color(0x18FFFFFF)))
     }
 
-    fun dangerUnfocusedFill(): Brush = Brush.verticalGradient(
-        listOf(Color(0x3DFA243C), Color(0x24FA243C))
-    )
+    fun dangerUnfocusedFill(): Brush = if (AppPalette.isDark) {
+        Brush.verticalGradient(listOf(Color(0x2EFFFFFF), Color(0x18FFFFFF)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFF2C2C2E), Color(0xFF1C1C1E)))
+    }
 
-    fun dangerUnfocusedRim(): Brush = Brush.verticalGradient(
-        listOf(Color(0x66FA243C), Color(0x26FA243C))
-    )
+    fun dangerUnfocusedRim(): Brush = if (AppPalette.isDark) {
+        Brush.verticalGradient(listOf(Color(0x4DFFFFFF), Color(0x18FFFFFF)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x14FFFFFF)))
+    }
 
-    fun dangerFocusedFill(): Brush = Brush.verticalGradient(
-        listOf(Color(0xCCFA243C), Color(0xA6D91E34))
-    )
+    fun dangerFocusedFill(): Brush = if (AppPalette.isDark) {
+        Brush.verticalGradient(listOf(Color(0xF2FFFFFF), Color(0xDCE5E5EA)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFF141416), Color(0xFF000000)))
+    }
 
-    fun dangerFocusedRim(): Brush = Brush.verticalGradient(
-        listOf(Color(0x99FFFFFF), Color(0x44FA243C))
-    )
+    fun dangerFocusedRim(): Brush = if (AppPalette.isDark) {
+        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0x70FFFFFF)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0x66FFFFFF), Color(0x22FFFFFF)))
+    }
 
     fun rowFocusedFill(): Brush = if (AppPalette.isDark) {
         Brush.verticalGradient(listOf(Color(0x2CFFFFFF), Color(0x16FFFFFF)))

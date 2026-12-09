@@ -339,7 +339,7 @@ fun DevMenuScreen(
             message = tx("退出后需要重新扫码登录才能继续使用 QQ 音乐，确定退出吗？",
                 "You will need to scan the QR code again to use QQ Music. Sign out now?"),
             confirmLabel = tx("退出登录", "Sign out"),
-            confirmColor = Color(0xFFFA243C),
+            confirmColor = com.qqmusictv.ui.theme.AppPalette.accent,
             onDismiss = { confirmLogout = false },
             onConfirm = {
                 confirmLogout = false
@@ -384,7 +384,7 @@ fun DevMenuScreen(
 internal fun ResetAppDialog(onDismiss: () -> Unit, onReset: () -> Unit) {
     com.qqmusictv.ui.components.ConfirmationDialog(
         title = tr(R.string.msg_238), message = tr(R.string.msg_239),
-        confirmLabel = tr(R.string.msg_240), confirmColor = Color(0xFFFA243C), onDismiss = onDismiss, onConfirm = onReset,
+        confirmLabel = tr(R.string.msg_240), confirmColor = com.qqmusictv.ui.theme.AppPalette.accent, onDismiss = onDismiss, onConfirm = onReset,
     )
 }
 
@@ -551,9 +551,9 @@ private fun Toggle(label: String, on: Boolean, sub: String, enabled: Boolean = t
         ) {
             SettingText(label, sub)
             Box(Modifier.width(48.dp).height(28.dp)
-                .background(if (on) Color(0xFFFA243C) else AppPalette.adaptive(Color(0xFFD2D2D7), Color(0xFF48484D)), RoundedCornerShape(50)),
+                .background(if (on) AppPalette.accent else AppPalette.adaptive(Color(0xFFD2D2D7), Color(0xFF48484D)), RoundedCornerShape(50)),
                 contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-                Box(Modifier.padding(3.dp).size(22.dp).background(Color.White, RoundedCornerShape(50)))
+                Box(Modifier.padding(3.dp).size(22.dp).background(if (on) AppPalette.contentOn(AppPalette.accent) else Color.White, RoundedCornerShape(50)))
             }
         }
     }
