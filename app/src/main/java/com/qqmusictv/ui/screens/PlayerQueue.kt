@@ -15,7 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import android.os.SystemClock
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -39,6 +41,7 @@ internal fun QueuePanel(
 ) {
     val listState = rememberLazyListState()
     var movingIndex by remember { mutableStateOf<Int?>(null) }
+    var lastNavKeyMs by remember { mutableLongStateOf(0L) }
 
     // Always scroll to top (current song) when index changes or userQueue gains items
     LaunchedEffect(currentIndex, userQueue.size) {
@@ -50,7 +53,18 @@ internal fun QueuePanel(
             if (movingIndex != null) Text(tr(R.string.msg_284), fontSize = 10.sp, color = PlayerSecondaryColor)
         }
         Spacer(Modifier.height(12.dp))
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().onPreviewKeyEvent { ev ->
+                if (ev.type == KeyEventType.KeyDown && (ev.key == Key.DirectionUp || ev.key == Key.DirectionDown)) {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastNavKeyMs < 140L) return@onPreviewKeyEvent true
+                    lastNavKeyMs = now
+                }
+                false
+            },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             if (userQueue.isNotEmpty()) {
                 item {
                     Text(tr(R.string.msg_285), fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.SemiBold,

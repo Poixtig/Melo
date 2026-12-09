@@ -13,6 +13,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import com.qqmusictv.ui.viewmodel.stationPresentation
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +53,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.qqmusictv.ui.viewmodel.NavigationViewModel
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
+import com.qqmusictv.ui.viewmodel.toggleLyricTranslation
 import com.qqmusictv.ui.components.Glyph
 import com.qqmusictv.ui.background.MacBackground
 
@@ -355,8 +357,16 @@ fun NowPlayingScreen(
                         },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        val coverEnterScale = remember(song.id) { Animatable(0.965f) }
+                        LaunchedEffect(song.id) {
+                            coverEnterScale.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 420f))
+                        }
                         Box(
                             Modifier.size(coverSize)
+                                .graphicsLayer {
+                                    val s = coverEnterScale.value
+                                    scaleX = s; scaleY = s
+                                }
                                 .clip(RoundedCornerShape(if (state.artworkRounded) 10.dp else 0.dp))
                                 .background(Color(0xFF181818)),
                         ) {
@@ -393,8 +403,28 @@ fun NowPlayingScreen(
                                             // tvOS Title3（24dp）：正在播放歌名字号
                                             MarqueeText(song.title, fontSize = 20.sp * UnderCoverVisualScale, fontWeight = FontWeight.SemiBold,
                                                 color = Color.White, modifier = Modifier.fillMaxWidth())
-                                            MarqueeText(song.artistName, fontSize = 14.sp * UnderCoverVisualScale, color = PlayerSecondaryColor,
-                                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+                                            val qRev by com.qqmusictv.data.netease.AudioQualityTracker.revision.collectAsState()
+                                            val qBadge = remember(song.id, qRev) { com.qqmusictv.data.netease.AudioQualityTracker.get(song.id) }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center,
+                                            ) {
+                                                MarqueeText(song.artistName, fontSize = 14.sp * UnderCoverVisualScale, color = PlayerSecondaryColor,
+                                                    modifier = Modifier.weight(1f, fill = false))
+                                                if (qBadge != null) {
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Box(
+                                                        Modifier
+                                                            .clip(RoundedCornerShape(4.dp))
+                                                            .background(Color(0x26FFFFFF))
+                                                            .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(4.dp))
+                                                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    ) {
+                                                        Text(qBadge, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color(0xE6FFFFFF), maxLines = 1)
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }

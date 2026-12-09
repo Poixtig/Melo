@@ -61,8 +61,9 @@ object NeteaseEngine {
     val accountRevision: kotlinx.coroutines.flow.StateFlow<Long> = _accountRevision
 
     private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
@@ -507,8 +508,19 @@ object NeteaseEngine {
         for (lvl in levels) {
             val found = runCatching {
                 http.newCall(post("https://music.163.com/api/song/enhance/player/url/v1", mapOf("ids" to "[$numId]", "level" to lvl, "encodeType" to "flac"))).execute().use { r ->
-                    val u = JSONObject(r.body?.string().orEmpty()).optJSONArray("data")?.optJSONObject(0)?.optString("url").orEmpty().replace("http://", "https://")
-                    if (u.isBlank() || u == "null") null else u
+                    val obj = JSONObject(r.body?.string().orEmpty()).optJSONArray("data")?.optJSONObject(0)
+                    val u = obj?.optString("url").orEmpty().replace("http://", "https://")
+                    if (u.isBlank() || u == "null") null else {
+                        val actualLvl = obj?.optString("level").orEmpty().ifBlank { lvl }
+                        val badge = when (actualLvl.lowercase()) {
+                            "jymaster", "sky", "hires" -> "Hi-Res"
+                            "lossless" -> "SQ"
+                            "exhigh" -> "HQ"
+                            else -> "128k"
+                        }
+                        AudioQualityTracker.record(rawSongId, badge)
+                        u
+                    }
                 }
             }.getOrNull()
             if (found != null) return@withContext found

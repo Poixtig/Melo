@@ -1,8 +1,8 @@
 {
-  "versionName": "0.3.4",
-  "versionCode": 16,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.4/Melo-v0.3.4-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.4/Melo-v0.3.4-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.4",
-  "notes": "Melo v0.3.4：\n1. 正在播放页交互彻底去冗余：删除 v0.3.3 额外叠加的浮动进度条与切歌胶囊，改为直接复用播放器原生进度条与上/下一首按钮；\n2. 沉浸态快捷手势直连原生控件：双击左/右键切上/下一首并唤醒原生控制栏，对应原生切歌按钮触发脉冲高亮反馈；长按左/右键直接驱动原生进度条实时快退/快进（轨道平滑加粗、时间实时刷新），松手提交定位，并将单击判定窗口收紧至 180ms 提升跟手度；\n3. 全站 UI 视觉重构为黑白透明柔光玻璃风格：全面移除红色强调色，统一采用纯黑/纯白/半透明玻璃层级与高对比度文字配对；\n4. 升级 GitHub Actions 构建工作流至 Node.js 24 原生版本（checkout@v6、setup-java@v5、setup-gradle@v5、upload-artifact@v6）。"
+  "versionName": "0.3.5",
+  "versionCode": 17,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.5/Melo-v0.3.5-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.5/Melo-v0.3.5-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.5",
+  "notes": "Melo v0.3.5：\n1. QQ 音乐批量 vkey 解析提速：将最高 7 次串行音质探测合并为单次批量请求，并为 QQ / 网易云接口补齐 10s callTimeout 防止弱网假死；\n2. 播放器起播与内存优化：主播放器起播缓冲从 2.5s 压降至 650ms、跨淡出降至 500ms、HTTP 超时从 60s 收紧至 10s/15s，192 MB 低内存设备缓冲上限自动收敛至 16 MB，切歌出声速度显著提升；\n3. 架构解耦：将 PlayerViewModel 中的 ExoPlayer 工厂与 17 项设置动作独立拆分为 PlayerExoFactory 与 PlayerSettingsActions，并新增 AudioQualityTracker 实时追踪实际命中的音质（Hi-Res / SQ / HQ / 128k）；\n4. 全站 100% 黑白透明柔光玻璃视觉统一与动效升级：清除 AppShell 残留暗红横幅与其余页面红字提示，播放页新增极简音质小徽章与封面切歌弹性入场动画，歌单行聚焦增加 130ms 平滑过渡，队列补齐 140ms 上下键防抖。"
 }

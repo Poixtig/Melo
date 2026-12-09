@@ -106,7 +106,7 @@ fun GenreScreen(
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent) }
                 state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text(tr(R.string.msg_091), color = Color(0xFFFF453A), fontSize = 14.sp)
+                    Text(tr(R.string.msg_091), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 14.sp)
                 }
                 state.sections.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                     Text(tr(R.string.msg_092), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 14.sp)

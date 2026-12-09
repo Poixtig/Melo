@@ -210,7 +210,7 @@ class PlayerViewModel @Inject constructor(
         if (!_state.value.motionArtworkEnabled) null else repo.cardMotion(album.id, album.type)
 
 
-    private val prefs: SharedPreferences =
+    internal val prefs: SharedPreferences =
         context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
 
     private val bookmarkWriterDelegate = lazy {
@@ -220,7 +220,7 @@ class PlayerViewModel @Inject constructor(
     }
     private val bookmarkWriter by bookmarkWriterDelegate
 
-    private val _state = MutableStateFlow(PlayerState())
+    internal val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state
     val artworkCentered: StateFlow<Boolean> = _state.stablePlayerLayout()
         .onEach { webServer.addLog("LAYOUT", "lyrics layout=${if (it) "centered" else "split"}") }
@@ -441,67 +441,12 @@ class PlayerViewModel @Inject constructor(
      * work on the Widevine (L3) secure path.
      */
     @OptIn(UnstableApi::class)
-    private val aacPreferOmxSelector =
-        androidx.media3.exoplayer.mediacodec.MediaCodecSelector { mimeType, secure, tunneling ->
-            val infos = androidx.media3.exoplayer.mediacodec.MediaCodecUtil
-                .getDecoderInfos(mimeType, secure, tunneling)
-            if (mimeType == androidx.media3.common.MimeTypes.AUDIO_AAC) {
-                webServer.addLog("CODEC", "aac decoders (secure=$secure): ${infos.joinToString { it.name }}")
-                infos.sortedByDescending { it.name.startsWith("OMX.google.aac") }
-            } else infos
-        }
+    private val aacPreferOmxSelector = PlayerExoFactory.aacPreferOmxSelector { tag, msg -> webServer.addLog(tag, msg) }
 
     @OptIn(UnstableApi::class)
-    private fun buildExoPlayer(): ExoPlayer = run {
-        // The proxy holds the HTTP connection open for a few seconds while it
-        // decrypts (no bytes until mp4decrypt finishes), so give ExoPlayer
-        // generous connect/read timeouts — otherwise the first play of a fresh
-        // (uncached) song times out and silently fails, which looks like "some
-        // songs don't play."
-        val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(60_000)
-            .setReadTimeoutMs(60_000)
-            .setAllowCrossProtocolRedirects(true)
-        val dataSourceFactory =
-            androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
-        val extractorsFactory = androidx.media3.extractor.DefaultExtractorsFactory()
-            .setMp4ExtractorFlags(androidx.media3.extractor.mp4.Mp4Extractor.FLAG_WORKAROUND_IGNORE_EDIT_LISTS)
-        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
-
-        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                50_000,  // min buffer — standalone streams live from the CDN, and
-                         // a WAN dip underruns long before a 15s floor notices
-                180_000, // max buffer: hoard as much of the track as we can
-                2_500,   // buffer to start after initial load
-                5_000,   // buffer to restart after rebuffer
-            )
-            .setPrioritizeTimeOverSizeThresholds(true)
-            // Byte cap, not just seconds. The default is sized for video and starves a
-            // 320kbps audio stream well before the duration targets are reached, which
-            // is what left otherside sitting at 35% buffered and skipping.
-            .setTargetBufferBytes(32 * 1024 * 1024)
-            .build()
-
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(mediaSourceFactory)
-            .setLoadControl(loadControl)
-            .setRenderersFactory(
-                BeatAwareRenderersFactory(context, beatAnalyzer.newProcessor().also { p ->
-                    mainProc = p; beatAnalyzer.activate(p)
-                }, com.qqmusictv.media.GapConcealProcessor())
-                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
-                    .setEnableDecoderFallback(true)
-                    .setMediaCodecSelector(aacPreferOmxSelector)
-            )
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(), false, // don't yield to Fire TV Alexa audio focus steals
-            )
-            .setHandleAudioBecomingNoisy(false)
-            .build().also { it.repeatMode = Player.REPEAT_MODE_OFF }
+    private fun buildExoPlayer(): ExoPlayer {
+        val proc = beatAnalyzer.newProcessor().also { p -> mainProc = p; beatAnalyzer.activate(p) }
+        return PlayerExoFactory.buildMainExoPlayer(context, proc, aacPreferOmxSelector)
     }
 
     /** Processor feeding the beat bus for [player]; [cfProc] for the crossfade player. */
@@ -517,28 +462,8 @@ class PlayerViewModel @Inject constructor(
     /** Crossfade-only player. Own BeatProcessor so it can drive the visuals after the swap. */
     @OptIn(UnstableApi::class)
     private fun buildCrossfadeExo(): ExoPlayer {
-        val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(60_000).setReadTimeoutMs(60_000)
-            .setAllowCrossProtocolRedirects(true)
-        val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
-        val extractorsFactory = androidx.media3.extractor.DefaultExtractorsFactory()
-            .setMp4ExtractorFlags(androidx.media3.extractor.mp4.Mp4Extractor.FLAG_WORKAROUND_IGNORE_EDIT_LISTS)
-        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 60_000, 1_500, 3_000)
-            .setPrioritizeTimeOverSizeThresholds(true).build()
-        return ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory))
-            .setLoadControl(loadControl)
-            .setRenderersFactory(
-                BeatAwareRenderersFactory(context, beatAnalyzer.newProcessor().also { cfProc = it }, com.qqmusictv.media.GapConcealProcessor())
-                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
-                    .setEnableDecoderFallback(true)
-                    .setMediaCodecSelector(aacPreferOmxSelector)
-            )
-            .setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
-            .setHandleAudioBecomingNoisy(false)
-            .build().also { it.repeatMode = Player.REPEAT_MODE_OFF }
+        val proc = beatAnalyzer.newProcessor().also { cfProc = it }
+        return PlayerExoFactory.buildCrossfadeExoPlayer(context, proc, aacPreferOmxSelector)
     }
 
     /** True while [player] is the MediaCodec-only radio instance. */
@@ -880,7 +805,7 @@ class PlayerViewModel @Inject constructor(
             screensaverKeepBackground = prefs.getBoolean("screensaver_keep_bg", false),
             showNowPlayingInfo = prefs.getBoolean("np_info", true),
             motionArtworkEnabled = prefs.getBoolean("motion_art", false),
-            beatIntensity = prefs.getFloat(intensityKey(initBg), 1.0f),
+            beatIntensity = prefs.getFloat(intensityKeyFor(initBg), 1.0f),
             orbSpeed = prefs.getFloat("orb_speed", 1.0f),
             lyricsScale = prefs.getFloat("lyrics_scale", 1.0f),
             artworkRounded = prefs.getBoolean("artwork_rounded", true),
@@ -1087,7 +1012,7 @@ class PlayerViewModel @Inject constructor(
             val screensaverMin = prefs.getInt("screensaver_min", 10)
             val bgPlay = prefs.getBoolean("background_play", false)
             val npBg = NowPlayingBackground.fromName(prefs.getString("np_background", null))
-            val beat      = prefs.getFloat(intensityKey(npBg), 1.0f)
+            val beat      = prefs.getFloat(intensityKeyFor(npBg), 1.0f)
             val keepBg = prefs.getBoolean("screensaver_keep_bg", false)
             val npInfo = prefs.getBoolean("np_info", true)
             val motionArt = prefs.getBoolean("motion_art", false)
@@ -1269,29 +1194,7 @@ class PlayerViewModel @Inject constructor(
             RepeatMode.One -> RepeatMode.Off
         })}
     }
-    fun setSleepTimer(minutes: Int) { _state.update { it.copy(sleepTimerEndsAt = System.currentTimeMillis() + minutes * 60_000L, sleepAfterSong = false) } }
-    fun setSleepAfterSong() { _state.update { it.copy(sleepAfterSong = true, sleepTimerEndsAt = null) } }
-    fun cancelSleepTimer() { _state.update { it.copy(sleepTimerEndsAt = null, sleepAfterSong = false) } }
-    fun dismissMutExpired() { _state.update { it.copy(mutExpired = false) } }
-    // Calm / Normal / Strong / Crazy — the multiplier applied to beat energy AND the orb bands, so it
-    // drives how hard both Dynamic and Projector react.
-    private val intensitySteps = floatArrayOf(0.55f, 1.0f, 2.0f, 3.5f)
-
-    fun cycleBeatIntensity() = stepBeatIntensity(1)
-
-    fun stepBeatIntensity(dir: Int) {
-        val cur = intensitySteps.indexOfFirst { kotlin.math.abs(it - _state.value.beatIntensity) < 0.05f }.let { if (it < 0) 1 else it }
-        val next = intensitySteps[(cur + dir).coerceIn(0, intensitySteps.lastIndex)]
-        _state.update { it.copy(beatIntensity = next) }
-        // Remembered per background mode (Dynamic vs Projector).
-        prefs.edit { putFloat(intensityKey(_state.value.nowPlayingBackground), next) }
-    }
-
-    fun toggleCrossfade() {
-        val next = !_state.value.crossfadeEnabled
-        _state.update { it.copy(crossfadeEnabled = next) }
-        prefs.edit { putBoolean("crossfade_enabled", next) }
-    }
+    // Settings & sleep-timer actions live in PlayerSettingsActions.kt.
 
     /**
      * Hard stop for a real app exit (the "退出" confirmation). `moveTaskToBack`/`finish` alone leave
@@ -1330,95 +1233,7 @@ class PlayerViewModel @Inject constructor(
         beatAnalyzer.resetBeat()
     }
 
-    /** Cycle the Now Playing backdrop: Dynamic → Projector → Black → Dynamic (dir = +1 / -1). */
-    /** Intensity is remembered PER background mode (Dynamic vs Projector); Black has no orbs. */
-    private fun intensityKey(mode: NowPlayingBackground): String =
-        if (mode == NowPlayingBackground.PROJECTOR) "intensity_projector" else "intensity_dynamic"
-
-    fun stepFluidQuality(dir: Int) {
-        val qualities = FluidQuality.entries
-        val next = qualities[(_state.value.fluidQuality.ordinal + dir).coerceIn(0, qualities.lastIndex)]
-        _state.update { it.copy(fluidQuality = next) }
-        prefs.edit { putString("fluid_quality", next.name) }
-    }
-
-    fun stepNowPlayingBackground(dir: Int) {
-        val modes = NowPlayingBackground.entries
-        val cur = _state.value.nowPlayingBackground.ordinal
-        val next = modes[((cur + dir) % modes.size + modes.size) % modes.size]
-        // Swap in the intensity remembered for the mode we're switching to.
-        val nextIntensity = prefs.getFloat(intensityKey(next), 1.0f)
-        _state.update { it.copy(nowPlayingBackground = next, beatIntensity = nextIntensity) }
-        prefs.edit { putString("np_background", next.name) }
-    }
-
-    fun stepOrbSpeed(dir: Int) {
-        val steps = floatArrayOf(0.6f, 1.0f, 1.6f)
-        val cur = steps.indexOfFirst { kotlin.math.abs(it - _state.value.orbSpeed) < 0.05f }.let { if (it < 0) 1 else it }
-        val next = steps[(cur + dir).coerceIn(0, steps.lastIndex)]
-        _state.update { it.copy(orbSpeed = next) }
-        prefs.edit { putFloat("orb_speed", next) }
-    }
-
-    fun stepLyricsScale(dir: Int) {
-        val steps = floatArrayOf(0.8f, 1.0f, 1.25f, 1.6f, 2.0f)
-        val cur = steps.indexOfFirst { kotlin.math.abs(it - _state.value.lyricsScale) < 0.05f }.let { if (it < 0) 2 else it }
-        val next = steps[(cur + dir).coerceIn(0, steps.lastIndex)]
-        _state.update { it.copy(lyricsScale = next) }
-        prefs.edit { putFloat("lyrics_scale", next) }
-    }
-
-    fun toggleArtworkRounded() {
-        val next = !_state.value.artworkRounded
-        _state.update { it.copy(artworkRounded = next) }
-        prefs.edit { putBoolean("artwork_rounded", next) }
-    }
-
-    fun toggleLyricTranslation() {
-        val next = !_state.value.showLyricTranslation
-        _state.update { it.copy(showLyricTranslation = next) }
-        prefs.edit { putBoolean("show_lyric_translation", next) }
-    }
-
-    fun toggleVolumeLeveling() {
-        val next = !_state.value.volumeLeveling
-        com.qqmusictv.media.GainProcessor.enabled = next
-        _state.update { it.copy(volumeLeveling = next) }
-        prefs.edit { putBoolean("volume_leveling", next) }
-    }
-
-    fun toggleScreensaverKeepBackground() {
-        val next = !_state.value.screensaverKeepBackground
-        _state.update { it.copy(screensaverKeepBackground = next) }
-        prefs.edit { putBoolean("screensaver_keep_bg", next) }
-    }
-
-    fun toggleNowPlayingInfo() {
-        val next = !_state.value.showNowPlayingInfo
-        _state.update { it.copy(showNowPlayingInfo = next) }
-        prefs.edit { putBoolean("np_info", next) }
-    }
-
-    fun toggleMotionArtwork() {
-        val next = !_state.value.motionArtworkEnabled
-        _state.update { it.copy(motionArtworkEnabled = next, motionUrl = if (next) it.motionUrl else null) }
-        prefs.edit { putBoolean("motion_art", next) }
-        // Fetch it now if we just turned it on mid-song; clearing above handles turning it off.
-        if (next) _state.value.currentSong?.let { loadMotion(it.id) }
-    }
-
-    private val screensaverSteps = listOf(0, 1, 2, 5, 10, 20, 30, 60, 120)
-
-    /** Cycle the screensaver idle timeout: Off → 1 → 2 → 5 → 10 → 20 → 30 → Off. */
-    fun cycleScreensaverTimeout() = stepScreensaverTimeout(1)
-
-    /** Step the screensaver idle timeout through [screensaverSteps] (dir = +1 / -1). */
-    fun stepScreensaverTimeout(dir: Int) {
-        val cur = screensaverSteps.indexOf(_state.value.screensaverTimeoutMin).coerceAtLeast(0)
-        val next = screensaverSteps[(cur + dir).coerceIn(0, screensaverSteps.lastIndex)]
-        _state.update { it.copy(screensaverTimeoutMin = next) }
-        prefs.edit { putInt("screensaver_min", next) }
-    }
+    // Appearance, lyrics, audio & screensaver settings live in PlayerSettingsActions.kt.
 
     // Set on every track change; holds the UI clock at 0:00 until the NEW item is actually
     // playing, so the poll loop can't push the outgoing song's elapsed/duration through the
@@ -2085,7 +1900,7 @@ class PlayerViewModel @Inject constructor(
         fetchLyricsShared(song.id, song.title, song.artistName, song.durationMs / 1000)
     }
 
-    private fun loadMotion(songId: String) {
+    internal fun loadMotion(songId: String) {
         motionJob?.cancel()
         _state.update { it.copy(motionUrl = null) }
         if (!_state.value.motionArtworkEnabled) return   // off → don't even fetch the motion URL

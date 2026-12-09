@@ -9,6 +9,8 @@ import com.qqmusictv.ui.components.FadeThrough
 import com.qqmusictv.ui.components.TouchSurface as Surface
 
 import com.qqmusictv.ui.components.ContentActionShape
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -367,7 +369,10 @@ private fun LazyListScope.trackItems(tracks: List<Song>, playerVm: PlayerViewMod
                 .onFocusChanged { focused = it.isFocused },
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
             colors = ClickableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
+                containerColor = animateColorAsState(
+                    if (focused) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225)) else Color.Transparent,
+                    tween(130), label = "trackRowBg"
+                ).value,
                 focusedContainerColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225)),
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),

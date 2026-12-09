@@ -247,7 +247,7 @@ fun BrowseScreen(
         if (state.error != null && state.shelves.isEmpty() && sections.isEmpty()) {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tr(R.string.msg_021), color = Color(0xFFFF453A), fontSize = 16.sp)
+                    Text(tr(R.string.msg_021), color = com.qqmusictv.ui.theme.AppPalette.primary, fontSize = 16.sp)
                     Text(state.error ?: "", color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 12.sp)
                     Spacer(Modifier.height(16.dp))
                     Surface(onClick = { vm.load() }, colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent)) {

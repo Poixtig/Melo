@@ -155,7 +155,7 @@ fun LibraryScreen(
                         CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
                     }
                     state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        Text(tr(R.string.msg_096, com.qqmusictv.i18n.AppLanguage.message(state.error)), color = Color(0xFFFF3B30), fontSize = 14.sp)
+                        Text(tr(R.string.msg_096, com.qqmusictv.i18n.AppLanguage.message(state.error)), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 14.sp)
                     }
                     else -> Column(Modifier.fillMaxSize().padding(top = 80.dp)) {
                         // Hard-routing Left/Down into an empty list would strand focus here;

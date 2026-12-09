@@ -42,6 +42,12 @@ import com.qqmusictv.ui.theme.AppPalette
 import com.qqmusictv.ui.theme.MeloGlass
 import com.qqmusictv.ui.viewmodel.DevMenuViewModel
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
+import com.qqmusictv.ui.viewmodel.stepFluidQuality
+import com.qqmusictv.ui.viewmodel.stepLyricsScale
+import com.qqmusictv.ui.viewmodel.toggleArtworkRounded
+import com.qqmusictv.ui.viewmodel.toggleLyricTranslation
+import com.qqmusictv.ui.viewmodel.toggleMotionArtwork
+import com.qqmusictv.ui.viewmodel.toggleVolumeLeveling
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -600,7 +606,7 @@ private fun ActionSettingRow(label: String, description: String, trailing: Strin
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                    color = if (danger) Color(0xFFFF453A) else AppPalette.primary)
+                    color = if (danger) AppPalette.primary else AppPalette.primary)
                 Text(description, fontSize = 12.sp, lineHeight = 18.sp, color = AppPalette.secondary)
             }
             if (trailing != null) Text(trailing, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,

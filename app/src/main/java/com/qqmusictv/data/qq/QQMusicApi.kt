@@ -29,8 +29,9 @@ data class QQUserInfo(val nick: String, val avatarUrl: String?)
 class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
         .build()
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -424,6 +425,13 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
      * first, then SQ FLAC, and keep the default URL as fallback. Null when not logged in,
      * VIP-locked or region blocked.
      */
+    private fun qualityBadgeForFilename(name: String): String = when {
+        name.startsWith("RS01") || name.startsWith("Q000") || name.startsWith("AI00") -> "Hi-Res"
+        name.startsWith("F000") -> "SQ"
+        name.startsWith("M800") -> "HQ"
+        else -> "128k"
+    }
+
     suspend fun streamUrl(songMid: String): String? = withContext(Dispatchers.IO) {
         val fallback = vkey(songMid, null) ?: return@withContext null
         val dot = fallback.name.lastIndexOf('.')
@@ -439,14 +447,57 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
                 com.qqmusictv.data.netease.MeloAudioQuality.STANDARD ->
                     listOf("M500" to "mp3")
             }
-            for ((prefix, ext) in chain) {
-                vkey(songMid, "$prefix$fileMid.$ext")?.let { return@withContext it.url }
+            val filenames = chain.map { (prefix, ext) -> "$prefix$fileMid.$ext" }
+            val best = vkeyBatch(songMid, filenames)
+            if (best != null) {
+                com.qqmusictv.data.netease.AudioQualityTracker.record(songMid, qualityBadgeForFilename(best.name))
+                return@withContext best.url
             }
         }
+        com.qqmusictv.data.netease.AudioQualityTracker.record(songMid, qualityBadgeForFilename(fallback.name))
         fallback.url
     }
 
     private class VKey(val name: String, val url: String)
+
+    private suspend fun vkeyBatch(songMid: String, filenames: List<String>): VKey? {
+        if (filenames.isEmpty()) return null
+        val mids = JSONArray()
+        val types = JSONArray()
+        val fns = JSONArray()
+        for (fn in filenames) {
+            mids.put(songMid)
+            types.put(0)
+            fns.put(fn)
+        }
+        val param = JSONObject()
+            .put("guid", "10000")
+            .put("songmid", mids)
+            .put("songtype", types)
+            .put("filename", fns)
+            .put("uin", cookies.uin().ifEmpty { "0" })
+            .put("loginflag", 1)
+            .put("platform", "20")
+        val body = JSONObject()
+            .put("req_0", JSONObject()
+                .put("module", "vkey.GetVkeyServer")
+                .put("method", "CgiGetVkey")
+                .put("param", param))
+            .put("comm", comm())
+        val json = runCatching { postJson(MUSICU, body.toString()) }.getOrNull() ?: return null
+        val data = json.optJSONObject("req_0")?.optJSONObject("data") ?: return null
+        val sip = data.optJSONArray("sip")?.optString(0).orEmpty()
+        val arr = data.optJSONArray("midurlinfo") ?: return null
+        for (i in 0 until arr.length()) {
+            val info = arr.optJSONObject(i) ?: continue
+            val purl = info.optString("purl").orEmpty()
+            if (purl.isNotEmpty()) {
+                val resolvedName = info.optString("filename").ifEmpty { filenames.getOrElse(i) { "" } }
+                return VKey(resolvedName, sip + purl)
+            }
+        }
+        return null
+    }
 
     private suspend fun vkey(songMid: String, filename: String?): VKey? {
         val param = JSONObject()

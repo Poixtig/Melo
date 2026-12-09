@@ -222,7 +222,7 @@ fun QQWebLoginPanel(
                 Spacer(Modifier.width(10.dp))
             }
             if (timedOut) {
-                Text(tr(R.string.msg_365), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFFB22222))
+                Text(tr(R.string.msg_365), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AppPalette.secondary)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -248,7 +248,7 @@ fun QQWebLoginPanel(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("WebView 加载失败：${webLoadError}", fontSize = 14.sp, color = Color(0xFFB22222))
+                    Text("WebView 加载失败：${webLoadError}", fontSize = 14.sp, color = AppPalette.secondary)
                     Text("http://<电视IP>:8082/qq", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AppPalette.accent)
                 }
             }

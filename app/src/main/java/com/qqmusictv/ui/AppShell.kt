@@ -25,6 +25,7 @@ import com.qqmusictv.ui.navigation.selectTab
 import com.qqmusictv.ui.navigation.route
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -69,6 +70,7 @@ import java.net.URLDecoder
 import com.qqmusictv.ui.viewmodel.LibraryViewModel
 import com.qqmusictv.ui.viewmodel.NavigationViewModel
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
+import com.qqmusictv.ui.viewmodel.dismissMutExpired
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
@@ -775,8 +777,9 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
         if (playerState.mutExpired) {
             Box(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp).fillMaxWidth(0.5f)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                    .background(androidx.compose.ui.graphics.Color(0xFFB22222))
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                    .background(androidx.compose.ui.graphics.Color(0xD8121318))
+                    .border(0.75.dp, androidx.compose.ui.graphics.Color(0x38FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -796,8 +799,9 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
         if (!playerState.isFullStream && playerState.currentSong != null) {
             Box(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                    .background(androidx.compose.ui.graphics.Color(0xFFB22222))
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+                    .background(androidx.compose.ui.graphics.Color(0xD6121318))
+                    .border(0.75.dp, androidx.compose.ui.graphics.Color(0x33FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 androidx.compose.material3.Text(

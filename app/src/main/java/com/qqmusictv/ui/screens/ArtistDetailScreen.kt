@@ -67,7 +67,7 @@ fun ArtistDetailScreen(
         }
         if (state.error != null) {
             Box(Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012))), Alignment.Center) {
-                Text(tr(R.string.msg_096, com.qqmusictv.i18n.AppLanguage.message(state.error)), color = Color(0xFFFF3B30), fontSize = 14.sp)
+                Text(tr(R.string.msg_096, com.qqmusictv.i18n.AppLanguage.message(state.error)), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 14.sp)
             }
             return@FadeThrough
         }
