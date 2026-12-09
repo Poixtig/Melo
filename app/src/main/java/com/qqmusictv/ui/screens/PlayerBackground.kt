@@ -102,7 +102,7 @@ internal fun BoxScope.NextUpToast(progressState: androidx.compose.runtime.State<
                 tr(R.string.msg_283),
                 style = TextStyle(
                     fontFamily = LocalTextStyle.current.fontFamily,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xB8FFFFFF),
                     letterSpacing = 1.0.sp,

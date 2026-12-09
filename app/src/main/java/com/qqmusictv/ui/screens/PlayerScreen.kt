@@ -421,7 +421,7 @@ fun NowPlayingScreen(
                                                             .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(4.dp))
                                                             .padding(horizontal = 5.dp, vertical = 1.dp)
                                                     ) {
-                                                        Text(qBadge, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color(0xE6FFFFFF), maxLines = 1)
+                                                        Text(qBadge, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xE6FFFFFF), maxLines = 1)
                                                     }
                                                 }
                                             }

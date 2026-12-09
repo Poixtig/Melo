@@ -91,7 +91,7 @@ fun AlbumCard(album: Album, size: Int = 130, onClick: () -> Unit, onLongClick: (
                 )
                 Text(
                     text  = album.artistName,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

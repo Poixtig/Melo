@@ -253,9 +253,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedTopSongs(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(song.title, fontSize = 14.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, fontWeight = FontWeight.Medium)
-                    Text(song.albumName, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
+                    Text(song.albumName, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                 }
-                Text(song.durationFormatted, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
+                Text(song.durationFormatted, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
             }
         }
     }

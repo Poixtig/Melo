@@ -552,7 +552,7 @@ private fun PlaylistCard(
                             .background(Color(0xCC000000))
                             .padding(horizontal = 5.dp, vertical = 3.dp),
                     ) {
-                        Text("📌", fontSize = 10.sp)
+                        Text("📌", fontSize = 12.sp)
                     }
                 }
             }
@@ -566,7 +566,7 @@ private fun PlaylistCard(
                         Text(playlist.name, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
                     }
                     if (playlist.curatorName.isNotEmpty())
-                        Text(playlist.curatorName, fontSize = 10.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
+                        Text(playlist.curatorName, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                 }
                 Surface(
                     onClick = onPlay,
@@ -659,10 +659,10 @@ private fun SongList(
                     }
                     Column(Modifier.weight(1f)) {
                         Text(song.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, fontWeight = FontWeight.Medium)
-                        Text(song.artistName, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
+                        Text(song.artistName, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                     }
                     SourceBadge(isNetease = song.id.startsWith("ncm_"))
-                    Text(song.durationFormatted, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
+                    Text(song.durationFormatted, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
                 }
             }
         }
@@ -725,7 +725,7 @@ internal fun SongContextMenu(
                 }
                 Column {
                     Text(song.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(song.artistName, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
+                    Text(song.artistName, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))))
@@ -760,7 +760,7 @@ private fun SourceBadge(isNetease: Boolean) {
     val bg = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0x16000000), Color(0x22FFFFFF))
     val fg = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFE5E5EA))
     Box(Modifier.clip(RoundedCornerShape(4.dp)).background(bg).padding(horizontal = 5.dp, vertical = 1.dp)) {
-        Text(label, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
 }
 

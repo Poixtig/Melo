@@ -130,7 +130,7 @@ internal fun CategoryContent(
                                                 }
                                                 Spacer(Modifier.height(6.dp))
                                                 Text(v.title, fontSize = 12.5.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)), maxLines = 1, fontWeight = FontWeight.SemiBold)
-                                                Text(v.artistName, fontSize = 10.5.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
+                                                Text(v.artistName, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                                             }
                                         }
                                     }

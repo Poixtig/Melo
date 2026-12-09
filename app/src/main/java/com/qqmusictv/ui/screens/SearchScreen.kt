@@ -263,7 +263,7 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                                             }
                                             Spacer(Modifier.height(6.dp))
                                             Text(artist.name, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1)
-                                            Text(tr(R.string.msg_071), fontSize = 10.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+                                            Text(tr(R.string.msg_071), fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
                                         }
                                     }
                                 }
@@ -323,7 +323,7 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                                                 }
                                             }
                                             Spacer(Modifier.height(6.dp))
-                                            Text(artist.name, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                            Text(artist.name, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
                                     }
                                 }
@@ -371,10 +371,10 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                                                         listOf(song.artistName, song.albumName)
                                                             .filter { it.isNotBlank() }
                                                             .joinToString(" — "),
-                                                        fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1,
+                                                        fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1,
                                                     )
                                                 }
-                                                Text(song.durationFormatted, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+                                                Text(song.durationFormatted, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
                                             }
                                         }
                                     }
@@ -514,7 +514,7 @@ private fun CuratorCard(cur: Curator, size: Int = 130, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Text(cur.name, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 2)
-        Text(tr(R.string.msg_155), fontSize = 10.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+        Text(tr(R.string.msg_155), fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
     }
 }
 

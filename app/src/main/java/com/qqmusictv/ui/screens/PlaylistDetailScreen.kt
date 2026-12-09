@@ -394,14 +394,14 @@ private fun LazyListScope.trackItems(tracks: List<Song>, playerVm: PlayerViewMod
                 Column(Modifier.weight(1f)) {
                     Text(song.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, fontWeight = FontWeight.Medium)
                     val subtitle = if (focused && song.albumName.isNotEmpty()) "${song.artistName} · ${song.albumName}" else song.artistName
-                    Text(subtitle, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
+                    Text(subtitle, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                 }
                 if (song.isMusicVideo) {
                     Box(Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xB8000000)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                        Text("MV", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("MV", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 } else {
-                    Text(song.durationFormatted, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
+                    Text(song.durationFormatted, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
                 }
             }
         }

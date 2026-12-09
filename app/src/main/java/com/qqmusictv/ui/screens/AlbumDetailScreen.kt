@@ -271,7 +271,7 @@ private fun TrackRow(track: Song, index: Int, onClick: () -> Unit, onLongClick: 
                 Text(track.title, fontSize = 14.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val subtitle = if (focused && track.albumName.isNotEmpty()) "${track.artistName} · ${track.albumName}" else track.artistName
                 if (subtitle.isNotEmpty()) {
-                    Text(subtitle, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)),
+                    Text(subtitle, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)),
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
             }

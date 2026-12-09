@@ -149,14 +149,14 @@ internal fun PlayerProgressBar(
             }
         }
     }
-    val timeHeight = referenceTextHeight("−" + formatMs(song.durationMs), TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 11.sp))
+    val timeHeight = referenceTextHeight("−" + formatMs(song.durationMs), TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 12.sp))
     Row(Modifier.fillMaxWidth().heightIn(min = timeHeight), Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically) {
         Text(
             if (seekBarFocused) formatMs(scrubMs) else formatMs(displayMs),
-            style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 11.sp * visualScale, color = if (seekBarFocused || isExternalScrub) Color.White else PlayerSecondaryColor)
+            style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 12.sp * visualScale, color = if (seekBarFocused || isExternalScrub) Color.White else PlayerSecondaryColor)
         )
-        Text("−" + formatMs((song.durationMs - displayMs).coerceAtLeast(0)), style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 11.sp * visualScale, color = if (isExternalScrub) Color.White else PlayerSecondaryColor))
+        Text("−" + formatMs((song.durationMs - displayMs).coerceAtLeast(0)), style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 12.sp * visualScale, color = if (isExternalScrub) Color.White else PlayerSecondaryColor))
     }
 }
 

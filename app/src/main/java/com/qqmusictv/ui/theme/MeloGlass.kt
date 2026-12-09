@@ -73,7 +73,7 @@ object MeloGlass {
     }
 
     fun dangerFocusedFill(): Brush = if (AppPalette.isDark) {
-        SolidColor(Color(0xFFF2F2F7))
+        SolidColor(Color(0xFFEBEBF0))
     } else {
         SolidColor(Color(0xFF0A0A0C))
     }

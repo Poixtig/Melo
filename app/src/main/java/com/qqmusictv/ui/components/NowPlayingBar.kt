@@ -50,7 +50,7 @@ fun NowPlayingBar(playerVm: PlayerViewModel, modifier: Modifier = Modifier) {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(song.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = com.qqmusictv.ui.theme.AppPalette.primary)
-                Text(song.artistName, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), modifier = Modifier.padding(top = 2.dp))
+                Text(song.artistName, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), modifier = Modifier.padding(top = 2.dp))
             }
 
             Column(modifier = Modifier.width(220.dp)) {
@@ -62,8 +62,8 @@ fun NowPlayingBar(playerVm: PlayerViewModel, modifier: Modifier = Modifier) {
                     Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(com.qqmusictv.ui.theme.AppPalette.accent))
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatMs(state.progressMs), fontSize = 9.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
-                    Text(song.durationFormatted, fontSize = 9.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
+                    Text(formatMs(state.progressMs), fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
+                    Text(song.durationFormatted, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
                 }
             }
 

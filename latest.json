@@ -1,8 +1,8 @@
 {
-  "versionName": "0.3.6",
-  "versionCode": 18,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.6/Melo-v0.3.6-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.6/Melo-v0.3.6-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.6",
-  "notes": "Melo v0.3.6（Apple HIG Liquid Glass 合规升级）：\n1. 严格区分功能层与内容层、杜绝玻璃叠玻璃：将顶栏激活胶囊、弹窗按钮、列表焦点行与侧边栏选中态改为高对比纯色实心材质，仅在悬浮导航胶囊、模态对话框与轻提示外框保留 Liquid Glass；\n2. 新增「降低透明度（Reduce Transparency）」无障碍开关：可在 设置 > 外观 中一键将所有半透明液态玻璃降级为纯色高对比表面；\n3. 对比度达标 WCAG AA（>= 4.5:1）：强化轻提示遮罩底色（0xB8000000）与浅色模式次级文字对比度，在高亮封面背景下依然清晰易读。"
+  "versionName": "0.3.7",
+  "versionCode": 19,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.7/Melo-v0.3.7-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.7/Melo-v0.3.7-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.7",
+  "notes": "Melo v0.3.7（tvOS 26 规范深度适配）：\n1. 10-Foot 客厅远距排版升级：将全站 46 处低于 12sp 的微小字号统一抬升至 12sp 底线，3 米观影距离下角标、歌词辅助信息与队列标签清晰可读；\n2. 遵循 Liquid Glass 背景约束与 HDR 护眼校准：告别纯黑 #000000 / 纯白 #FFFFFF 底色，改用深邃曜石底（#0B0C10）与柔白亮色（#F2F3F7 / #F0F0F5），彻底消除 Mini LED HDR 刺眼眩光；\n3. 设置 > 外观 新增「减弱动态效果（Reduce Motion）」无障碍开关。"
 }

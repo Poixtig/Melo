@@ -171,12 +171,12 @@ private fun VideoRow(section: GenreSection, playerVm: PlayerViewModel) {
                             if (v.artworkUrl != null)
                                 AsyncImage(model = v.artworkUrl(500), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xB8000000)).padding(horizontal = 5.dp, vertical = 1.dp)) {
-                                Text("MV", fontSize = 9.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("MV", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(v.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, fontWeight = FontWeight.Medium)
-                        Text(v.artistName, fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
+                        Text(v.artistName, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                     }
                 }
             }

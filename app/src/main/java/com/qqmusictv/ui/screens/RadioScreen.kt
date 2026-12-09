@@ -110,7 +110,7 @@ fun RadioScreen(playerVm: PlayerViewModel, modifier: Modifier = Modifier, onRetu
 
         state.correctionNote?.let {
             Spacer(Modifier.height(6.dp))
-            Text(tr(R.string.msg_112, it), fontSize = 11.sp, color = com.qqmusictv.ui.theme.AppPalette.accent)
+            Text(tr(R.string.msg_112, it), fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.accent)
         }
 
         Spacer(Modifier.height(12.dp))
@@ -153,7 +153,7 @@ private fun StationRow(st: RadioStation, onClick: () -> Unit) {
                     st.tags?.takeIf { it.isNotBlank() }?.split(",")?.firstOrNull()?.trim(),
                     st.bitrate.takeIf { it > 0 }?.let { "${it}kbps" },
                 ).joinToString(" · ")
-                if (sub.isNotEmpty()) Text(sub, fontSize = 10.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
+                if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
             }
             com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.PLAY, size = 13.dp, color = com.qqmusictv.ui.theme.AppPalette.accent)
         }

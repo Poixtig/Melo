@@ -175,6 +175,12 @@ fun DevMenuScreen(
                         AppPalette.reduceTransparency,
                         tx("将导航胶囊、弹窗等液态玻璃降级为高对比纯色表面（遵循 Apple HIG 无障碍规范）", "Replace translucent Liquid Glass surfaces with high-contrast solid fills")
                     ) { AppPalette.setReduceTransparency(ctx, !AppPalette.reduceTransparency) }
+                    SettingDivider()
+                    Toggle(
+                        tx("减弱动态效果", "Reduce Motion"),
+                        AppPalette.reduceMotion,
+                        tx("减少界面过渡与焦点缩放动效（遵循 tvOS 26 无障碍规范）", "Minimize transitions and focus motion effects")
+                    ) { AppPalette.setReduceMotion(ctx, !AppPalette.reduceMotion) }
                 }
             }
             item {

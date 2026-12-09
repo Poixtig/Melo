@@ -807,7 +807,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                 androidx.compose.material3.Text(
                     tr(R.string.msg_003),
                     color = androidx.compose.ui.graphics.Color.White,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 )
             }

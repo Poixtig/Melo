@@ -50,7 +50,7 @@ internal fun QueuePanel(
     Column(modifier = Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(tr(R.string.msg_106), fontSize = 13.sp, color = PlayerSecondaryColor, fontWeight = FontWeight.Medium)
-            if (movingIndex != null) Text(tr(R.string.msg_284), fontSize = 10.sp, color = PlayerSecondaryColor)
+            if (movingIndex != null) Text(tr(R.string.msg_284), fontSize = 12.sp, color = PlayerSecondaryColor)
         }
         Spacer(Modifier.height(12.dp))
         LazyColumn(
@@ -67,7 +67,7 @@ internal fun QueuePanel(
         ) {
             if (userQueue.isNotEmpty()) {
                 item {
-                    Text(tr(R.string.msg_285), fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.SemiBold,
+                    Text(tr(R.string.msg_285), fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 }
                 items(userQueue.size, key = { "uq_${userQueue[it].id}_$it" }) { idx ->
@@ -82,17 +82,17 @@ internal fun QueuePanel(
                         },
                     ) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("◆", fontSize = 9.sp, color = Color.White, modifier = Modifier.width(20.dp))
+                            Text("◆", fontSize = 12.sp, color = Color.White, modifier = Modifier.width(20.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(song.title + if (song.isMusicVideo) " (MV)" else "", fontSize = 13.sp, color = PlayerSecondaryColor, maxLines = 1)
-                                Text(song.artistName, fontSize = 11.sp, color = PlayerSecondaryColor, maxLines = 1)
+                                Text(song.artistName, fontSize = 12.sp, color = PlayerSecondaryColor, maxLines = 1)
                             }
-                            Text(song.durationFormatted, fontSize = 11.sp, color = PlayerSecondaryColor)
+                            Text(song.durationFormatted, fontSize = 12.sp, color = PlayerSecondaryColor)
                         }
                     }
                 }
                 item {
-                    Text(tr(R.string.msg_286), fontSize = 10.sp, color = PlayerSecondaryColor, fontWeight = FontWeight.SemiBold,
+                    Text(tr(R.string.msg_286), fontSize = 12.sp, color = PlayerSecondaryColor, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 }
             }
@@ -137,15 +137,15 @@ internal fun QueuePanel(
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             if (isMoving) "⠿" else "${idx + 1}",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = if (isMoving) Color.White else if (isCurrent) Color.White else PlayerSecondaryColor,
                             modifier = Modifier.width(20.dp),
                         )
                         Column(Modifier.weight(1f)) {
                             Text(song.title + if (song.isMusicVideo) " (MV)" else "", fontSize = 13.sp, color = if (isCurrent || isMoving) Color.White else PlayerSecondaryColor, maxLines = 1, fontWeight = if (isCurrent) FontWeight.Medium else FontWeight.Normal)
-                            Text(song.artistName, fontSize = 11.sp, color = PlayerSecondaryColor, maxLines = 1)
+                            Text(song.artistName, fontSize = 12.sp, color = PlayerSecondaryColor, maxLines = 1)
                         }
-                        Text(song.durationFormatted, fontSize = 11.sp, color = PlayerSecondaryColor)
+                        Text(song.durationFormatted, fontSize = 12.sp, color = PlayerSecondaryColor)
                     }
                 }
             }

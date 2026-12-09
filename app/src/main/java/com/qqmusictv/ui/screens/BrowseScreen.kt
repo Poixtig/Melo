@@ -427,13 +427,13 @@ private fun BrowseVideoRow(title: String, videos: List<com.qqmusictv.data.model.
                                 AsyncImage(model = v.artworkUrl(480), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             if (v.isMusicVideo) {
                                 Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xB8000000)).padding(horizontal = 5.dp, vertical = 1.dp)) {
-                                    Text("MV", fontSize = 9.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("MV", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(v.title, fontSize = 12.5.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)), maxLines = 1, fontWeight = FontWeight.Bold)
-                        Text(v.artistName, fontSize = 10.5.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
+                        Text(v.artistName, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                     }
                 }
             }

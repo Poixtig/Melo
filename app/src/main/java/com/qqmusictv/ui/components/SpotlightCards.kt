@@ -68,7 +68,7 @@ fun SpotlightHeroCard(album: Album, width: Int = 360, modifier: Modifier = Modif
             // Fixed-height text block so every card's image starts at the same Y — radio/curator
             // cards have no artist line and were misaligning the row.
             Column(Modifier.height(58.dp)) {
-                Text(spotlightLabel(album), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 10.sp,
+                Text(spotlightLabel(album), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 12.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, maxLines = 1)
                 Spacer(Modifier.height(3.dp))
                 Text(album.title, color = com.qqmusictv.ui.theme.AppPalette.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold,                     letterSpacing = (-0.2).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -88,7 +88,7 @@ fun SpotlightHeroCard(album: Album, width: Int = 360, modifier: Modifier = Modif
                 album.editorialNotes?.takeIf { it.isNotBlank() }?.let { note ->
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                         0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))))
-                    Text(note, color = Color.White.copy(alpha = 0.95f), fontSize = 10.5.sp,
+                    Text(note, color = Color.White.copy(alpha = 0.95f), fontSize = 12.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
                 }
@@ -130,7 +130,7 @@ fun GradientCard(album: Album, width: Int = 250, modifier: Modifier = Modifier, 
             Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
                 Text(album.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,                     letterSpacing = (-0.2).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (album.artistName.isNotBlank()) {
-                    Text(album.artistName, color = Color.White.copy(alpha = 0.78f), fontSize = 11.5.sp,
+                    Text(album.artistName, color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
             }
