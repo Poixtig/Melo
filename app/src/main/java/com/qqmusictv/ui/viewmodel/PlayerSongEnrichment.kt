@@ -21,10 +21,10 @@ internal fun PlayerViewModel.enrichSongIds(songId: String) = viewModelScope.laun
     }
 }
 
-suspend fun PlayerViewModel.lookupSongIds(songId: String): Pair<String?, String?> =
+internal suspend fun PlayerViewModel.lookupSongIdsImpl(songId: String): Pair<String?, String?> =
     repo.getSong(songId).getOrNull()?.let { it.artistId to it.albumId } ?: (null to null)
 
-suspend fun PlayerViewModel.lookupSongIds(song: Song): Pair<String?, String?> {
+internal suspend fun PlayerViewModel.lookupSongIdsImpl(song: Song): Pair<String?, String?> {
     val isNetease = song.id.startsWith("ncm_")
     fun validArtist(id: String?): String? = id?.takeIf {
         it.isNotBlank() && if (isNetease) it.startsWith("ncm_ar_") else (!it.startsWith("ncm_") && !it.startsWith("ne:"))

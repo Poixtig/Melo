@@ -93,41 +93,6 @@ enum class NowPlayingBackground(private val labelId: Int) {
     }
 }
 
-/**
- * What the Now Playing screen draws behind the card.
- *
- * - [DYNAMIC]: the drifting, album-coloured beat blobs (default).
- * - [PROJECTOR]: the same blobs pulled to the centre on true black, dissolved to black on every
- *   edge, so a projected image has no visible boundary. Halo brightness stays constant with the
- *   beat — only size moves — so the black never pumps.
- * - [BLACK]: plain black, no blobs, no beat.
- */
-enum class NowPlayingBackground(private val labelId: Int) {
-    DYNAMIC(R.string.msg_012),
-    PROJECTOR(R.string.msg_013),
-    BLACK(R.string.msg_014),
-    ;
-    val label: String get() = tr(labelId)
-
-
-    companion object {
-        fun fromName(name: String?): NowPlayingBackground =
-            entries.firstOrNull { it.name == name } ?: DYNAMIC
-    }
-}
-
-// Live radio stations (isLive=true). Fixed set — these stream a live Widevine HLS
-// feed via /v1/play/assets, unlike personal/genre stations which return a next-tracks song queue.
-private val LIVE_STATION_IDS = setOf(
-    "ra.978194965",   // Station 1
-    "ra.1498155548",  // Station Hits
-    "ra.1498157166",  // Station Country
-    "ra.1740613864",  // Station Uno
-    "ra.1740614260",  // Station Chill
-    "ra.1740613859",  // Station Club
-    "ra.1534941676",  // Station TV (video)
-)
-
 data class PlayerState(
     val stationLaunch: StationLaunch? = null,
     val currentSong:      Song?           = null,
@@ -1665,6 +1630,33 @@ class PlayerViewModel @Inject constructor(
     internal fun loadLyrics(songId: String) = lyricsCoordinator.load(songId)
 
     internal fun prefetchLyrics(song: Song) = lyricsCoordinator.prefetch(song)
+
+    internal fun loadMotion(songId: String) {
+        motionJob?.cancel()
+        _state.update { it.copy(motionUrl = null) }
+        if (!_state.value.motionArtworkEnabled) return
+        motionJob = viewModelScope.launch {
+            repo.getMotion(songId).onSuccess { url ->
+                if (_state.value.currentSong?.id == songId && _state.value.motionArtworkEnabled)
+                    _state.update { it.copy(motionUrl = url) }
+            }
+        }
+    }
+
+    fun reserveStationRequest(id: String, title: String, artwork: String?): Long = reserveStationRequestImpl(id, title, artwork)
+    fun failStationIfCurrent(request: Long) = failStationIfCurrentImpl(request)
+    fun watchStationRequest(request: Long, job: kotlinx.coroutines.Job) = watchStationRequestImpl(request, job)
+    fun playStation(stationId: String, stationArt: String? = null, stationTitle: String = "QQ音乐 Radio", openPlayer: Boolean = true) =
+        playStationImpl(stationId, stationArt, stationTitle, openPlayer)
+    fun createSongStation(song: Song): kotlinx.coroutines.Job = createSongStationImpl(song)
+    fun playGenreStation(genreId: String): kotlinx.coroutines.Job = playGenreStationImpl(genreId)
+    fun playInternetRadio(name: String, streamUrl: String, subtitle: String = tr(R.string.msg_036)) =
+        playInternetRadioImpl(name, streamUrl, subtitle)
+    fun playLiveStation(stationId: String, stationArt: String? = null, stationTitle: String = "QQ音乐 Radio", openPlayer: Boolean = true): kotlinx.coroutines.Job =
+        playLiveStationImpl(stationId, stationArt, stationTitle, openPlayer)
+    suspend fun lookupSongIds(songId: String): Pair<String?, String?> = lookupSongIdsImpl(songId)
+    suspend fun lookupSongIds(song: Song): Pair<String?, String?> = lookupSongIdsImpl(song)
+
 
     private var lastAutoSaveMs = 0L
     private var lastProgressPushMs = 0L

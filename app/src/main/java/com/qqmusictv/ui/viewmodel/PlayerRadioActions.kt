@@ -60,13 +60,13 @@ internal fun PlayerViewModel.showStationLaunch(
     if (openPlayer) _userPlaybackRequests.value++
 }
 
-fun PlayerViewModel.reserveStationRequest(id: String, title: String, artwork: String?): Long {
+internal fun PlayerViewModel.reserveStationRequestImpl(id: String, title: String, artwork: String?): Long {
     val request = beginPlaybackSelection()
     showStationLaunch(request, id, title, artwork)
     return request
 }
 
-fun PlayerViewModel.failStationIfCurrent(request: Long) {
+internal fun PlayerViewModel.failStationIfCurrentImpl(request: Long) {
     if (!playbackRequests.isCurrent(request)) return
     _state.update { state ->
         state.stationLaunch?.takeIf { it.request == request }?.let {
@@ -75,20 +75,20 @@ fun PlayerViewModel.failStationIfCurrent(request: Long) {
     }
 }
 
-fun PlayerViewModel.watchStationRequest(request: Long, job: Job) {
+internal fun PlayerViewModel.watchStationRequestImpl(request: Long, job: Job) {
     if (!playbackRequests.isCurrent(request)) { job.cancel(); return }
     stationJob = job
-    job.invokeOnCompletion { if (playbackRequests.isCurrent(request)) failStationIfCurrent(request) }
+    job.invokeOnCompletion { if (playbackRequests.isCurrent(request)) failStationIfCurrentImpl(request) }
 }
 
-fun PlayerViewModel.playStation(
+internal fun PlayerViewModel.playStationImpl(
     stationId: String,
     stationArt: String? = null,
     stationTitle: String = "QQ音乐 Radio",
     openPlayer: Boolean = true,
 ) {
     requestAudioFocus()
-    if (stationId in LIVE_STATION_IDS) { playLiveStation(stationId, stationArt, stationTitle, openPlayer); return }
+    if (stationId in LIVE_STATION_IDS) { playLiveStationImpl(stationId, stationArt, stationTitle, openPlayer); return }
     val request = playbackRequests.station(stationId)
     if (request == null) {
         webServer.addLog("PLR", "station request already pending; ignored duplicate")
@@ -110,7 +110,7 @@ fun PlayerViewModel.playStation(
             else stationJob = launchLiveStation(request, stationId, stationArt, stationTitle)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            failStationIfCurrent(request)
+            failStationIfCurrentImpl(request)
             toast(tr(R.string.msg_032))
         } finally {
             playbackRequests.finishStation(request)
@@ -118,19 +118,19 @@ fun PlayerViewModel.playStation(
     }
 }
 
-fun PlayerViewModel.createSongStation(song: Song): Job {
-    val request = reserveStationRequest("song-station:${song.id}", tr(R.string.msg_033, song.title), song.artworkUrl(600))
+internal fun PlayerViewModel.createSongStationImpl(song: Song): Job {
+    val request = reserveStationRequestImpl("song-station:${song.id}", tr(R.string.msg_033, song.title), song.artworkUrl(600))
     return viewModelScope.launch {
         val catId = song.id.filter { it.isDigit() }.ifEmpty { song.id }
         currentCoroutineContext().ensureActive()
         if (!playbackRequests.isCurrent(request)) return@launch
-        if (catId.isEmpty()) { failStationIfCurrent(request); toast(tr(R.string.msg_034, song.title)); return@launch }
+        if (catId.isEmpty()) { failStationIfCurrentImpl(request); toast(tr(R.string.msg_034, song.title)); return@launch }
         toast(tr(R.string.msg_035, song.title))
-        playStation("ra.$catId", song.artworkUrl(600), tr(R.string.msg_033, song.title), openPlayer = false)
-    }.also { watchStationRequest(request, it) }
+        playStationImpl("ra.$catId", song.artworkUrl(600), tr(R.string.msg_033, song.title), openPlayer = false)
+    }.also { watchStationRequestImpl(request, it) }
 }
 
-fun PlayerViewModel.playGenreStation(genreId: String): Job {
+internal fun PlayerViewModel.playGenreStationImpl(genreId: String): Job {
     val request = beginPlaybackSelection()
     return viewModelScope.launch {
         val songs = repo.getGenreStation(genreId).getOrDefault(emptyList())
@@ -140,7 +140,7 @@ fun PlayerViewModel.playGenreStation(genreId: String): Job {
 }
 
 @OptIn(UnstableApi::class)
-fun PlayerViewModel.playInternetRadio(name: String, streamUrl: String, subtitle: String = tr(R.string.msg_036)) {
+internal fun PlayerViewModel.playInternetRadioImpl(name: String, streamUrl: String, subtitle: String = tr(R.string.msg_036)) {
     beginPlaybackSelection()
     ++playGen; sourcePreparation.cancel(); attachedSourceGeneration = playGen
     awaitingSongStart = null
@@ -205,7 +205,7 @@ internal fun PlayerViewModel.onRadioMetadata(metadata: Metadata) {
     }
 }
 
-fun PlayerViewModel.playLiveStation(
+internal fun PlayerViewModel.playLiveStationImpl(
     stationId: String,
     stationArt: String? = null,
     stationTitle: String = "QQ音乐 Radio",
@@ -223,10 +223,10 @@ internal fun PlayerViewModel.launchLiveStation(
     stationTitle: String,
 ): Job = viewModelScope.launch {
     try {
-        val info = repo.getStationStream(stationId).getOrNull() ?: run { failStationIfCurrent(request); return@launch }
+        val info = repo.getStationStream(stationId).getOrNull() ?: run { failStationIfCurrentImpl(request); return@launch }
         currentCoroutineContext().ensureActive()
         if (!playbackRequests.isCurrent(request)) return@launch
-        val url = info.liveStreamUrl ?: run { failStationIfCurrent(request); return@launch }
+        val url = info.liveStreamUrl ?: run { failStationIfCurrentImpl(request); return@launch }
         ++playGen; sourcePreparation.cancel(); attachedSourceGeneration = playGen
         awaitingSongStart = null
         Log.d("PlayerVM", "playLiveStation id=$stationId url=${url.take(80)}")
@@ -252,7 +252,7 @@ internal fun PlayerViewModel.launchLiveStation(
         player.play()
     } catch (error: Exception) {
         if (error is CancellationException) throw error
-        failStationIfCurrent(request)
+        failStationIfCurrentImpl(request)
         toast(tr(R.string.msg_032))
     }
 }
