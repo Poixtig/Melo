@@ -153,8 +153,16 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     }
     val initialHome by homeVm.state.collectAsState()
     val startupCanDismiss = showOnboarding || initialHome.sections.isNotEmpty() || !initialHome.isLoading
-    LaunchedEffect(startupCanDismiss) {
-        if (startupCanDismiss) { withFrameNanos { }; onStartupReady() }
+    var initialStartupFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(startupCanDismiss, showOnboarding) {
+        if (startupCanDismiss) {
+            withFrameNanos { }
+            onStartupReady()
+            if (!showOnboarding && !initialStartupFocused && !isOnNowPlaying) {
+                initialStartupFocused = true
+                requestTabFocus(TopNavTab.Browse)
+            }
+        }
     }
     val uiMotion by remember(playerVm) {
         playerVm.state.map { state ->
@@ -380,7 +388,6 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     val goToNowPlaying by navVm.goToNowPlaying.collectAsState()
     LaunchedEffect(goToNowPlaying) {
         if (goToNowPlaying) {
-            focusManager.clearFocus(force = true)
             pendingTab = null
             navBarHasFocus = false
             selectedTab = TopNavTab.NowPlaying
@@ -670,8 +677,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
             // The page itself lives in the shell's persistent player layer above; this entry only
             // carries the back stack, the wall-return payload and back-press semantics.
             returningComposable(Screen.NowPlaying.route, sharedPage = playerReturnPage) {
-                BackHandler(enabled = !showExitDialog && isOnNowPlaying,
-                    onBack = returnFromPlayer)
+                // Back handling is owned directly by NowPlayingScreen (popup -> queue -> wake chrome -> exit).
             }
             returningComposable(Screen.Radio.route) {
                 RadioScreen(playerVm = playerVm, onReturnToTab = { requestTabFocus(destinationTab) })
@@ -747,10 +753,8 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                             down = FocusRequester.Cancel
                             left = FocusRequester.Cancel
                             right = FocusRequester.Cancel
-                            onExit = { cancelFocusChange() }
                         }
-                    }
-                    .focusGroup(),
+                    },
             ) {
                 // The player is outside the NavHost, so the shell supplies the focus-memory page
                 // that its placeholder destination would otherwise provide. Without it, coming
@@ -765,6 +769,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                         active = isOnNowPlaying,
                         entryReplay = playerEntryReplay,
                         contentFocusLink = playerContentFocusLink,
+                        onExit = returnFromPlayer,
                         onArtistClick = { returnState.openDetail(Screen.ArtistDetail.route(it), fromPlayer = true) },
                         onAlbumClick  = { returnState.openDetail(Screen.AlbumDetail.route(it), fromPlayer = true) },
                         onPlaylistClick = { id, name, art -> returnState.openDetail(Screen.PlaylistDetail.route(id, name, art ?: ""), fromPlayer = true) },
@@ -897,10 +902,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                     .padding(top = 20.dp, end = 32.dp)
             ) {
                 com.qqmusictv.ui.components.TouchSurface(
-                    onClick = {
-                        focusManager.clearFocus(force = true)
-                        navVm.navigateToNowPlaying()
-                    },
+                    onClick = { navVm.navigateToNowPlaying() },
                     modifier = Modifier
                         .focusRequester(miniPlayerFocus)
                         .focusProperties {
@@ -963,9 +965,15 @@ private fun TabPage(
     foreign: () -> Unit = {},
 ) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val pageAlpha by animateFloatAsState(
+        targetValue = if (drawn) 1f else 0f,
+        animationSpec = tween(durationMillis = if (drawn) 120 else 70),
+        label = "tabPageAlpha",
+    )
     Box(
         Modifier
             .fillMaxSize()
+            .graphicsLayer { alpha = pageAlpha }
             .onFocusChanged {
                 // The pill's Down handoff lands the focus ON this full-screen Box (it is the
                 // spatially closest focusable below the bar). Enter the page's group so the
@@ -979,7 +987,7 @@ private fun TabPage(
             // A parked page is removed from focus search entirely, so the cursor can never land
             // on the tab the user is not looking at.
             .focusProperties { canFocus = active }
-            .drawWithContent { if (drawn) drawContent() }
+            .drawWithContent { if (pageAlpha > 0.005f) drawContent() }
             // Enter redirection needs this Box to be a focus group.
             .focusGroup(),
     ) {

@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.2",
-  "versionCode": 24,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.2/Melo-v0.4.2-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.2/Melo-v0.4.2-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.2",
-  "notes": "Melo v0.4.2（彻底焦点隔离 + 顶栏/播放胶囊修复 + 沉浸手势重构 + 玻璃弹窗圆润修复）：\n1. 彻底隔离播放页与隐形顶栏焦点：修复在资料库播歌误跳回浏览、播放页按上键或按菜单关闭待播误退回浏览、以及顶栏标签（浏览/资料库/设置/搜索）偶发失灵与右上角播放胶囊无法点入的问题；\n2. 重构沉浸式播放页按键：仅上/下键唤醒底部控栏与菜单，左/右键绝不唤醒（双击静默切歌，长按使用真实音频时长流畅拉进度条）；菜单键一键呼出待播、再按一键回纯沉浸；仅返回键可退出播放页；\n3. 修复「前往艺人/专辑」与「歌词选项」液态玻璃弹窗边缘被裁切不圆润及偶发失焦问题。"
+  "versionName": "0.4.3",
+  "versionCode": 25,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.3/Melo-v0.4.3-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.3/Melo-v0.4.3-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.3",
+  "notes": "Melo v0.4.3（修复播放页返回卡死 + 冷启动焦点 + 浏览页首项上下切换 + 柔和页签过渡）：\n1. 紧急修复播放页按返回键被吞掉无法退出的严重 Bug：移除误拦截 FocusDirection.Exit 的焦点围栏，恢复标准两段式返回（纯沉浸态按一次返回唤醒控栏，再按一次返回退出到主页/上一页；待播打开时按返回先收起待播）；\n2. 修复冷启动刚打开应用无初始焦点导致动不了的问题：启动就绪后自动聚焦顶栏「浏览」，方向键立即可用；\n3. 修复在浏览页按菜单键进播放页时页面先异常下滑框选随机歌曲的问题；\n4. 修复网易云浏览页「精选歌单」「私人 FM」等货架第一项按上键无法切到上一行的焦点陷阱；\n5. 为「浏览 / 资料库 / 设置 / 搜索」顶栏页签切换增加 120ms 轻量 GPU 淡入过渡，消除生硬直切感。"
 }

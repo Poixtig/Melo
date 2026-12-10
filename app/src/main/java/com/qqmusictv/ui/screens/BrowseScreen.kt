@@ -370,8 +370,7 @@ private fun SpotlightRow(
                     .then(if (isFirst) Modifier.focusRequester(boundary.firstReq) else Modifier)
                     .then(if (isLast) Modifier.focusRequester(boundary.lastReq) else Modifier)
                     .focusProperties {
-                        if (isFirst) boundary.prevLastReq?.let { up = it }
-                        if (isLast) down = boundary.nextFirstReq ?: FocusRequester.Cancel
+                        if (boundary.nextFirstReq == null) down = FocusRequester.Cancel
                     } else if (boundary.nextFirstReq == null) Modifier.focusProperties {
                         down = FocusRequester.Cancel
                     } else Modifier
@@ -409,8 +408,7 @@ private fun BrowseVideoRow(title: String, videos: List<com.qqmusictv.data.model.
                     .then(if (isFirst) Modifier.focusRequester(boundary.firstReq) else Modifier)
                     .then(if (isLast) Modifier.focusRequester(boundary.lastReq) else Modifier)
                     .focusProperties {
-                        if (isFirst) boundary.prevLastReq?.let { up = it }
-                        if (isLast) down = boundary.nextFirstReq ?: FocusRequester.Cancel
+                        if (boundary.nextFirstReq == null) down = FocusRequester.Cancel
                     } else if (boundary.nextFirstReq == null) Modifier.focusProperties {
                         down = FocusRequester.Cancel
                     } else Modifier
@@ -477,8 +475,7 @@ private fun BrowseRow(
                     .then(if (isFirst) Modifier.focusRequester(boundary.firstReq) else Modifier)
                     .then(if (isLast) Modifier.focusRequester(boundary.lastReq) else Modifier)
                     .focusProperties {
-                        if (isFirst) boundary.prevLastReq?.let { up = it }
-                        if (isLast) down = boundary.nextFirstReq ?: FocusRequester.Cancel
+                        if (boundary.nextFirstReq == null) down = FocusRequester.Cancel
                     } else if (boundary.nextFirstReq == null) Modifier.focusProperties {
                         down = FocusRequester.Cancel
                     } else Modifier
@@ -499,7 +496,7 @@ private fun BrowseRow(
                     SeeAllCard(
                         size = 130,
                         modifier = Modifier.focusRequester(boundary.lastReq).focusProperties {
-                            boundary.nextFirstReq?.let { down = it }
+                            if (boundary.nextFirstReq == null) down = FocusRequester.Cancel
                         }
                     ) { onSeeAll(roomId) }
                 }

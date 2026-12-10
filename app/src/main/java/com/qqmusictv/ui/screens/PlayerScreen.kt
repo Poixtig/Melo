@@ -81,6 +81,8 @@ fun NowPlayingScreen(
     entryReplay: Boolean = true,
     /** 顶部胶囊按下 DOWN 时的落点：由 shell 持有，回调到这里进入播放按钮。 */
     contentFocusLink: PlayerContentFocusLink = remember { PlayerContentFocusLink() },
+    /** 返回键退出独立全屏播放页的回调。 */
+    onExit: () -> Unit = {},
 ) {
     // Parked behind another page: hold the last snapshot instead of recomposing this whole
     // page five times a second on progress ticks.
@@ -361,10 +363,31 @@ fun NowPlayingScreen(
         DisposableEffect(Unit) { onDispose { contentFocusLink.request = null } }
         // Parked off-screen the page still composes, so every Back it registers must be inert:
         // otherwise it would swallow the Back meant for the page the user is actually on.
-        // Standalone NowPlaying Back behavior (NetEase TV style): close queue first, otherwise exit directly back to previous page
+        // Unified Back chain on NowPlaying (bottom = lowest priority, top = highest priority in Compose BackHandler):
+        // 1) Controls visible & no queue -> exit NowPlaying back to previous page
+        androidx.activity.compose.BackHandler(enabled = active && chromeVisible && !showQueue) {
+            onExit()
+        }
+        // 2) Pure immersive mode -> first Back wakes controls & focuses Play button
+        androidx.activity.compose.BackHandler(enabled = active && !chromeVisible && !showQueue) {
+            chromeVisible = true
+            navVm.setPlayerChromeVisible(true)
+            lastInteractionMs = System.currentTimeMillis()
+            scope.launch {
+                withFrameNanos { }
+                runCatching { playFocus.requestFocus() }
+            }
+        }
+        // 3) Queue open -> Back closes queue and stays in NowPlaying
         androidx.activity.compose.BackHandler(enabled = active && showQueue) {
-            navVm.toggleQueuePanel()
-            runCatching { playFocus.requestFocus() }
+            navVm.closeQueuePanel()
+            chromeVisible = true
+            navVm.setPlayerChromeVisible(true)
+            lastInteractionMs = System.currentTimeMillis()
+            scope.launch {
+                withFrameNanos { }
+                runCatching { playFocus.requestFocus() }
+            }
         }
         val lyricsPanelVisible = !lyricsHidden && !(showQueue && chromeVisible)
         LaunchedEffect(song?.id, state.lyricsNotice, state.lyricsNoticeGeneration, state.isLoading, fontState.ready, lyricsPanelVisible) {
