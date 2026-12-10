@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.5",
-  "versionCode": 27,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.5/Melo-v0.4.5-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.5/Melo-v0.4.5-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.5",
-  "notes": "Melo v0.4.5（沉浸暂停提示 + 控栏上下死边界 + 待播关闭焦点直落播放键 + 弹窗即时高亮首项）：\n1. 全沉浸播放时按 OK/暂停键暂停后，自动平滑淡入显示中心「播放/暂停」按钮与带时长的进度条，一眼区分已暂停与卡顿；恢复播放后自动淡出回全沉浸；\n2. 锁死播放控栏上下边界：「待播 / 歌名 / 歌词」设为顶（按上不越界），底部「收藏 / 上一首 / 暂停 / 下一首 / 循环」设为底（按下不越界）；\n3. 修复待播列表按菜单键切回歌词全沉浸时失焦导致方向键失灵的问题，收起待播后焦点直落中心播放/暂停键；\n4. 修复「歌词选项」与「前往艺人/前往专辑」玻璃弹窗打开时首项未自动框选高亮的问题，把首次聚焦移入 Dialog 窗口内并在窗口就绪后立即高亮首项。"
+  "versionName": "0.4.6",
+  "versionCode": 28,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.6/Melo-v0.4.6-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.6/Melo-v0.4.6-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.6",
+  "notes": "Melo v0.4.6（原生 QQ 扫码登录 + 浏览/搜索页内一键切源 + 锚定歌曲旁菜单与全局焦点围栏 + 退出播放页去抖）：\n1. 全新仿网易云风格「原生 QQ 音乐扫码登录」弹窗，支持手机 QQ 直接扫码与状态轮询，并提供「微信扫码」一键切换；退出 QQ 音乐登录时彻底三清（本地凭证 + WebView Cookie/存储 + 音频流缓存），根治退登后秒变假已登录；\n2. QQ 曲目播放受限或登录过期时给出清晰提示并停止连续空跳整张歌单；\n3. 浏览页与搜索页顶部新增轻量音源切换胶囊（QQ 音乐 / 网易云），一键切源即刻刷新；设置页「当前音乐源」更名为「启动默认浏览音源」；\n4. 歌单/专辑/资料库/搜索的歌曲操作菜单统一升级为独立窗口锚定浮层，停靠在歌曲行右侧不遮挡封面，首项「下一首播放」封顶、末项「前往专辑」封底、左右禁出，按返回键原地稳停零上跳；\n5. 全站确认弹窗、添加到歌单、扫码弹窗与播放页菜单统一加上下左右焦点围栏，根治飞焦死锁；\n6. 修复从浏览页进入播放页后按返回退出时的页面异常抖动。"
 }
