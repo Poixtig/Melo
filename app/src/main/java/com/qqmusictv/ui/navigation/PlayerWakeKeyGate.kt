@@ -31,10 +31,10 @@ internal class PlayerWakeKeyGate {
     }
 
     companion object {
+        // MENU bypasses wake gate to open Queue in 1 press; BACK/ESCAPE bypass wake gate as the sole exit key.
         private val wakeKeys = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BACK,
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_MENU)
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
     }
 }
 

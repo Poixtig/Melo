@@ -1927,37 +1927,44 @@ class PlayerViewModel @Inject constructor(
         repo.getSong(songId).getOrNull()?.let { it.artistId to it.albumId } ?: (null to null)
 
     suspend fun lookupSongIds(song: com.qqmusictv.data.model.Song): Pair<String?, String?> {
-        var artistId = song.artistId?.takeIf { it.isNotBlank() && !it.startsWith("ne:") }
-        var albumId = song.albumId?.takeIf { it.isNotBlank() && !it.startsWith("ne:") }
+        val isNetease = song.id.startsWith("ncm_")
+        fun validArtist(id: String?): String? = id?.takeIf {
+            it.isNotBlank() && if (isNetease) it.startsWith("ncm_ar_") else (!it.startsWith("ncm_") && !it.startsWith("ne:"))
+        }
+        fun validAlbum(id: String?): String? = id?.takeIf {
+            it.isNotBlank() && if (isNetease) it.startsWith("ncm_al_") else (!it.startsWith("ncm_") && !it.startsWith("ne:"))
+        }
+
+        var artistId = validArtist(song.artistId)
+        var albumId = validAlbum(song.albumId)
         if (artistId != null && albumId != null) return artistId to albumId
-        if (!song.id.startsWith("ne:")) {
-            repo.getSong(song.id).getOrNull()?.let {
-                if (artistId == null) artistId = it.artistId?.takeIf(String::isNotBlank)
-                if (albumId == null) albumId = it.albumId?.takeIf(String::isNotBlank)
-            }
+
+        repo.getSong(song.id).getOrNull()?.let { detail ->
+            if (artistId == null) artistId = validArtist(detail.artistId)
+            if (albumId == null) albumId = validAlbum(detail.albumId)
         }
         if (artistId == null || albumId == null) {
             val query = listOf(song.title, song.artistName).filter { it.isNotBlank() }.joinToString(" ").trim()
             if (query.isNotBlank()) {
-                repo.search(query, limit = 8).getOrNull()?.let { res ->
+                repo.searchBySource(query, isNetease = isNetease, limit = 8).getOrNull()?.let { res ->
                     val matchedSong = res.songs.firstOrNull {
-                        it.title.equals(song.title, ignoreCase = true)
+                        it.id == song.id || it.title.equals(song.title, ignoreCase = true)
                     } ?: res.songs.firstOrNull()
                     if (artistId == null) {
-                        artistId = matchedSong?.artistId?.takeIf(String::isNotBlank)
-                            ?: res.artists.firstOrNull()?.id?.takeIf(String::isNotBlank)
+                        artistId = validArtist(matchedSong?.artistId)
+                            ?: res.artists.firstNotNullOfOrNull { validArtist(it.id) }
                     }
                     if (albumId == null) {
-                        albumId = matchedSong?.albumId?.takeIf(String::isNotBlank)
-                            ?: res.albums.firstOrNull()?.id?.takeIf(String::isNotBlank)
+                        albumId = validAlbum(matchedSong?.albumId)
+                            ?: res.albums.firstNotNullOfOrNull { validAlbum(it.id) }
                     }
                 }
             }
         }
         if (artistId == null && song.artistName.isNotBlank()) {
-            repo.search(song.artistName, limit = 5).getOrNull()?.let { res ->
-                artistId = res.artists.firstOrNull()?.id?.takeIf(String::isNotBlank)
-                    ?: res.songs.firstOrNull()?.artistId?.takeIf(String::isNotBlank)
+            repo.searchBySource(song.artistName, isNetease = isNetease, limit = 5).getOrNull()?.let { res ->
+                artistId = res.artists.firstNotNullOfOrNull { validArtist(it.id) }
+                    ?: res.songs.firstNotNullOfOrNull { validArtist(it.artistId) }
             }
         }
         return artistId to albumId

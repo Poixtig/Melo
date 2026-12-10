@@ -129,6 +129,7 @@ fun NowPlayingScreen(
     val song = state.currentSong
     val toggleCount by navVm.toggleQueue.collectAsState()
     val interaction by navVm.playerInteraction.collectAsState()
+    val immersiveReturnReq by navVm.immersiveReturnRequest.collectAsState()
     val showQueue = toggleCount % 2 == 1
     val smoothProgress = rememberSmoothProgressMs(state.progressMs, state.isPlaying && !state.isLoading, active)
     val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
@@ -155,6 +156,12 @@ fun NowPlayingScreen(
         }
     }
     LaunchedEffect(interaction) { lastInteractionMs = System.currentTimeMillis(); chromeVisible = true }
+    LaunchedEffect(immersiveReturnReq) {
+        if (immersiveReturnReq > 0) {
+            chromeVisible = false
+            navVm.setPlayerChromeVisible(false)
+        }
+    }
     val tabsFocused by navVm.tabsFocused.collectAsState()
     // A parked page must not keep its own auto-hide timer running.
     PlayerChromeAutoHide(song?.id, state.isLoading, state.isPlaying && active, lastInteractionMs,
@@ -382,7 +389,7 @@ fun NowPlayingScreen(
                             Box(Modifier.size(36.dp)) {
                                 FadeVisibility(chromeVisible, durationMs = PlayerMotionDurationMs) { PlayerAccessoryButton(Glyph.QUEUE, if (showQueue) tr(R.string.msg_141) else tr(R.string.msg_280), showQueue,
                                     visualScale = UnderCoverVisualScale) {
-                                    navVm.toggleQueuePanel()
+                                    navVm.toggleQueueAndImmersive()
                                 } }
                             }
                             Box(Modifier.weight(1f)) {

@@ -86,8 +86,11 @@ class QQMusicDataSource @Inject constructor(
     )
 
     // ── Catalog ───────────────────────────────────────────────────────────
-    suspend fun search(term: String, limit: Int = 20): Result<SearchResponse> = runCatching {
-        if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.search(term, limit)
+    suspend fun search(term: String, limit: Int = 20): Result<SearchResponse> =
+        searchBySource(term, com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive(), limit)
+
+    suspend fun searchBySource(term: String, isNetease: Boolean, limit: Int = 20): Result<SearchResponse> = runCatching {
+        if (isNetease) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.search(term, limit)
         val r = api.search(term, limit)
         SearchResponse(
             songs = r.songs.map(::toSongDto),
@@ -109,6 +112,9 @@ class QQMusicDataSource @Inject constructor(
     }
 
     suspend fun song(id: String): Result<SongDto> = runCatching {
+        if (id.startsWith("ncm_")) {
+            return@runCatching com.qqmusictv.data.netease.NeteaseEngine.songDetail(id) ?: error("song not found")
+        }
         api.songDetail(id)?.let(::toSongDto) ?: error("song not found")
     }
 

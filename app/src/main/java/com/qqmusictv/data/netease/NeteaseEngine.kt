@@ -343,6 +343,17 @@ object NeteaseEngine {
         }.getOrDefault(emptyList())
     }
 
+    suspend fun songDetail(rawId: String): SongDto? = withContext(Dispatchers.IO) {
+        val sid = rawId.removePrefix("ncm_").toLongOrNull() ?: return@withContext null
+        runCatching {
+            val cArr = JSONArray().put(JSONObject().put("id", sid))
+            http.newCall(post("https://music.163.com/api/v3/song/detail", mapOf("c" to cArr.toString()))).execute().use { r ->
+                val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("songs") ?: return@use null
+                parseSong(arr.optJSONObject(0))
+            }
+        }.getOrNull()
+    }
+
     suspend fun albumDetail(rawId: String): Pair<AlbumDto, List<SongDto>> = withContext(Dispatchers.IO) {
         val aid = rawId.removePrefix("ncm_al_")
         val fallback = AlbumDto("ncm_al_$aid", "网易云专辑", "未知歌手", null, artworkBgColor = null, releaseDate = null)
@@ -607,8 +618,10 @@ object NeteaseEngine {
         val id = o.optLong("id", 0L); if (id <= 0L) return null
         val ar = o.optJSONArray("ar") ?: o.optJSONArray("artists")
         val artist = if (ar != null && ar.length() > 0) (0 until ar.length()).mapNotNull { ar.optJSONObject(it)?.optString("name") }.filter { it.isNotBlank() }.joinToString(" / ") else "未知歌手"
+        val artistId = ar?.optJSONObject(0)?.optLong("id", 0L)?.takeIf { it > 0L }?.let { "ncm_ar_$it" }
         val al = o.optJSONObject("al") ?: o.optJSONObject("album")
-        return SongDto("ncm_$id", "songs", o.optString("name").ifBlank { "未知曲目" }, artist, null, null, al?.optString("name").orEmpty(),
+        val albumId = al?.optLong("id", 0L)?.takeIf { it > 0L }?.let { "ncm_al_$it" }
+        return SongDto("ncm_$id", "songs", o.optString("name").ifBlank { "未知曲目" }, artist, artistId, albumId, al?.optString("name").orEmpty(),
             o.optLong("dt", o.optLong("duration", 0L)), al?.optString("picUrl").orEmpty().replace("http://", "https://").takeIf { it.isNotBlank() }, null, null, null, true)
     }
 }

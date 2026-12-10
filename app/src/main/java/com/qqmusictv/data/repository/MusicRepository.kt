@@ -54,15 +54,18 @@ class MusicRepository @Inject constructor(
 
     // ── Catalog ───────────────────────────────────────────────────────────
     suspend fun search(term: String, limit: Int = 20): Result<SearchResults> =
-        direct.search(term, limit).map { r ->
-            SearchResults(
-                songs = r.songs.filter { VideoPlaybackPolicy.allows(it.id, it.type) }.map(::songFromDto),
-                albums = r.albums.filter { VideoPlaybackPolicy.allows(it.id, it.type) }.map(::albumFromDto),
-                artists = r.artists.map(::artistFromDto),
-                playlists = r.playlists.map(::playlistToAlbum).filter { it.id.startsWith("pl.") },
-                curators = r.curators.map { Curator(it.id, it.name, it.kind, it.isEditorial, it.artworkUrl) },
-            )
-        }
+        direct.search(term, limit).map(::toSearchResults)
+
+    suspend fun searchBySource(term: String, isNetease: Boolean, limit: Int = 20): Result<SearchResults> =
+        direct.searchBySource(term, isNetease, limit).map(::toSearchResults)
+
+    private fun toSearchResults(r: SearchResponse) = SearchResults(
+        songs = r.songs.filter { VideoPlaybackPolicy.allows(it.id, it.type) }.map(::songFromDto),
+        albums = r.albums.filter { VideoPlaybackPolicy.allows(it.id, it.type) }.map(::albumFromDto),
+        artists = r.artists.map(::artistFromDto),
+        playlists = r.playlists.map(::playlistToAlbum).filter { it.id.startsWith("pl.") },
+        curators = r.curators.map { Curator(it.id, it.name, it.kind, it.isEditorial, it.artworkUrl) },
+    )
 
     suspend fun getStationTracks(id: String) =
         direct.stationTracks(id).map { it.filter { VideoPlaybackPolicy.allows(it.id, it.type) }.map(::songFromDto) }

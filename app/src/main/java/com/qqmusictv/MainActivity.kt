@@ -96,13 +96,21 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!appWindowAllowed) return super.dispatchKeyEvent(event)
+        if (navVm.isOnNowPlaying && event.keyCode == KeyEvent.KEYCODE_MENU) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                navVm.toggleQueueAndImmersive()
+            }
+            return true
+        }
         if (navVm.consumePlayerWakeKey(event)) return true
         val immersiveHorizontal = navVm.isOnNowPlaying && !navVm.playerChromeVisible.value &&
             (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
-        if (event.action == KeyEvent.ACTION_DOWN && navVm.isOnNowPlaying && !immersiveHorizontal) navVm.notePlayerInteraction()
+        val isBackKey = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE
+        if (event.action == KeyEvent.ACTION_DOWN && navVm.isOnNowPlaying && !immersiveHorizontal && !isBackKey) {
+            navVm.notePlayerInteraction()
+        }
         if (com.qqmusictv.ui.navigation.dispatchRemoteMenu(event, { super.dispatchKeyEvent(it) }) {
-            if (navVm.isOnNowPlaying) navVm.toggleQueuePanel()
-            else navVm.navigateToNowPlaying()
+            navVm.navigateToNowPlaying()
         }) return true
         // Bolt-style backstop: some TV firmwares (FFalcon/TCL) never surface FocusDirection.Up
         // to Compose, so the capsule is unreachable from the first content row. Intercept only

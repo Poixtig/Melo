@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.0",
-  "versionCode": 22,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.0/Melo-v0.4.0-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.0/Melo-v0.4.0-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.0",
-  "notes": "Melo v0.4.0（独立全屏播放页 + Apple Music 排版 + 纯沉浸手势 + 焦点与返回卡顿修复）：\n1. 将「正在播放」剥离为独立全屏页面（彻底移除播放页顶栏），返回键先关待播列表否则直接退回浏览页；改为 180ms 纯 GPU 淡入淡出，消除退出播放页卡顿；\n2. 歌名与歌手区净化为简洁双行排版，音质标识（Hi-Res/SQ/HQ）移至进度条下方两时间码正中央；\n3. 沉浸态双击左/右键静默切歌不唤醒控栏，长按快进仅显示单条极简进度条并在松手后自动淡出；\n4. 顶栏与弹窗改为无蓝偏高透中性玻璃；修复待播列表无法获焦选歌与双源「前往艺人/前往专辑」置灰问题。"
+  "versionName": "0.4.1",
+  "versionCode": 23,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.1/Melo-v0.4.1-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.1/Melo-v0.4.1-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.1",
+  "notes": "Melo v0.4.1（双音源艺人/专辑严格路由 + 沉浸播放页一键待播与返回键锁定）：\n1. 修复网易云曲目「前往艺人 / 前往专辑」完全不可用问题：补全网易云歌曲 artistId/albumId 解析与 /api/v3/song/detail 详情查询，并按当前播放曲目自身音源（网易云 ncm_* vs QQ 音乐）严格隔离路由，不再受全局音源开关干扰；\n2. 优化沉浸式播放页待播交互：沉浸态按菜单键一步直接弹出待播列表并自动聚焦，再按菜单键或点击待播按钮直接收起待播并一键回到沉浸式播放；\n3. 锁定播放页退出键：仅返回键（Back）可退出播放页回到主页/上一页，菜单键及所有其他按键均不会误退播放页。"
 }

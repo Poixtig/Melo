@@ -14,6 +14,10 @@ class NavigationViewModel @Inject constructor() : ViewModel() {
     // Toggles queue/lyrics panel in NowPlaying screen
     private val _toggleQueue = MutableStateFlow(0)
     val toggleQueue: StateFlow<Int> = _toggleQueue
+    val isQueueOpen: Boolean get() = _toggleQueue.value % 2 == 1
+
+    private val _immersiveReturnRequest = MutableStateFlow(0)
+    val immersiveReturnRequest: StateFlow<Int> = _immersiveReturnRequest
 
     private val _playerChromeVisible = MutableStateFlow(true)
     val playerChromeVisible: StateFlow<Boolean> = _playerChromeVisible
@@ -53,4 +57,21 @@ class NavigationViewModel @Inject constructor() : ViewModel() {
     fun navigateToNowPlaying() { _goToNowPlaying.value = true }
     fun consumeNowPlayingNavigation() { _goToNowPlaying.value = false }
     fun toggleQueuePanel() { _toggleQueue.value++ }
+
+    /**
+     * One-press Queue <-> Pure Immersive toggle on NowPlaying:
+     * - Queue closed -> open Queue immediately with controls visible
+     * - Queue open   -> close Queue and drop straight into pure immersive mode
+     */
+    fun toggleQueueAndImmersive() {
+        if (isQueueOpen) {
+            _toggleQueue.value++
+            _playerChromeVisible.value = false
+            _immersiveReturnRequest.value++
+        } else {
+            _toggleQueue.value++
+            _playerChromeVisible.value = true
+            notePlayerInteraction()
+        }
+    }
 }

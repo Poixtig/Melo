@@ -39,17 +39,25 @@ internal fun SongDestinationsPopup(
     val visibility = remember { androidx.compose.animation.core.MutableTransitionState(false) }
     visibility.targetState = visible
     if (!visible) return
-    var ids by remember(song.id) { mutableStateOf(song.artistId to song.albumId) }
+    val isNetease = song.id.startsWith("ncm_")
+    fun validArtist(id: String?) = !id.isNullOrBlank() && if (isNetease) id.startsWith("ncm_ar_") else (!id.startsWith("ncm_") && !id.startsWith("ne:"))
+    fun validAlbum(id: String?) = !id.isNullOrBlank() && if (isNetease) id.startsWith("ncm_al_") else (!id.startsWith("ncm_") && !id.startsWith("ne:"))
+    var ids by remember(song.id) {
+        mutableStateOf(
+            song.artistId.takeIf(::validArtist) to song.albumId.takeIf(::validAlbum)
+        )
+    }
     var resolving by remember(song.id) { mutableStateOf(false) }
     val firstFocus = remember { FocusRequester() }
     val english = com.qqmusictv.i18n.AppLanguage.code == "en"
     LaunchedEffect(song.id, visible) {
-        val needArtist = ids.first.isNullOrBlank() || ids.first?.startsWith("ne:") == true
-        val needAlbum = ids.second.isNullOrBlank() || ids.second?.startsWith("ne:") == true
+        val needArtist = !validArtist(ids.first)
+        val needAlbum = !validAlbum(ids.second)
         if (visible && (needArtist || needAlbum)) {
             resolving = true
             val resolved = runCatching { playerVm.lookupSongIds(song) }.getOrDefault(null to null)
-            ids = (if (needArtist) resolved.first else ids.first) to (if (needAlbum) resolved.second else ids.second)
+            ids = (if (needArtist) resolved.first.takeIf(::validArtist) else ids.first) to
+                (if (needAlbum) resolved.second.takeIf(::validAlbum) else ids.second)
             resolving = false
             kotlinx.coroutines.delay(40)
             runCatching { firstFocus.requestFocus() }
