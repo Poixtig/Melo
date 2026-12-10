@@ -41,7 +41,6 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Glow
-import androidx.tv.material3.HorizontalDivider
 import androidx.tv.material3.Text
 import com.qqmusictv.data.netease.MeloSourceMode
 import com.qqmusictv.ui.theme.AppPalette
@@ -129,17 +128,21 @@ fun TvAnchoredMenuDialog(
                         )
                     }
                 }
-                HorizontalDivider(
-                    color = AppPalette.adaptive(Color(0xFFE8E8ED), Color(0x28FFFFFF)),
-                    thickness = 0.5.dp,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 2.dp)
+                        .height(0.5.dp)
+                        .background(AppPalette.adaptive(Color(0xFFE8E8ED), Color(0x28FFFFFF)))
                 )
                 actions.forEachIndexed { idx, action ->
                     if (action.dividerBefore && idx > 0) {
-                        HorizontalDivider(
-                            color = AppPalette.adaptive(Color(0xFFE8E8ED), Color(0x28FFFFFF)),
-                            thickness = 0.5.dp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
+                                .height(0.5.dp)
+                                .background(AppPalette.adaptive(Color(0xFFE8E8ED), Color(0x28FFFFFF)))
                         )
                     }
                     val isFirst = idx == 0

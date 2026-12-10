@@ -315,7 +315,7 @@ fun BrowseScreen(
                         onSelect = { mode ->
                             com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(mode)
                             vm.load(force = true)
-                            homeVm.load()
+                            homeVm?.load()
                         }
                     )
                 }
