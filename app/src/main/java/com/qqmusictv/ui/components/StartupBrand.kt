@@ -29,7 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -85,7 +85,7 @@ fun StartupBrand(modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .size(290.dp)
-                .scale(glowScale)
+                .graphicsLayer { scaleX = glowScale; scaleY = glowScale }
                 .alpha(iconAlpha * 0.55f)
                 .background(
                     Brush.radialGradient(
@@ -103,7 +103,7 @@ fun StartupBrand(modifier: Modifier = Modifier) {
                 contentDescription = "Melo",
                 modifier = Modifier
                     .size(168.dp)
-                    .scale(iconScale)
+                    .graphicsLayer { scaleX = iconScale; scaleY = iconScale }
                     .alpha(iconAlpha)
                     .clip(RoundedCornerShape(38.dp))
             )

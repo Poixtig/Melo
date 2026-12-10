@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.7",
-  "versionCode": 29,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.7/Melo-v0.4.7-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.7/Melo-v0.4.7-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.7",
-  "notes": "Melo v0.4.7（音源胶囊精修 + 设置页焦点修复 + 更新日志可滚动 + 浏览页双源精选重构）：\n1. 重构浏览/搜索页顶部「QQ 音乐 / 网易云音乐」切换胶囊，放大内边距与行高并对齐液态玻璃质感，彻底告别文字贴边；\n2. 删除设置页多余的「启动默认浏览音源」行，并为设置页首项绑定专属焦点入口，根治进入设置页按不下去与卡死；\n3. 更新弹窗正文支持滚动查看（按上下键即可翻阅），底部「取消 / 更新」按钮永远固定可见且自动高亮「更新」，长更新日志不再遮挡按钮；\n4. 网易云浏览页升级：首行推出「为你推荐」大卡片歌单——包含「每日推荐」（完整 30 首曲目歌单）、官方每日更新的「私人雷达」与「时光雷达」、以及「私人 FM」；\n5. QQ 音乐浏览页彻底去重瘦身：砍掉重复的第二轮榜单与语种货架，把「每日 30 首」与「猜你喜欢」整理为「为你推荐」大卡片歌单，并加入双源内存缓存，切源瞬间丝滑不卡顿。"
+  "versionName": "0.4.8",
+  "versionCode": 30,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.8/Melo-v0.4.8-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.8/Melo-v0.4.8-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.8",
+  "notes": "Melo v0.4.8（架构解耦 + 局域网安全加固 + GPU 渲染优化）：\n1. 架构解耦：将 PlayerViewModel 拆分为 LyricsCoordinator、PlayerRadioActions、PlayerSongEnrichment 与 PlayerCrossfadeActions 独立模块，并将 InAppWebServer 拆分为 WebServerSecurity 与 WebServerPages；\n2. 安全加固：收紧局域网服务 CORS 与 POST Origin 同源校验，拦截跨站伪造请求；\n3. 性能提升：StartupBrand 动画切换为 GPU graphicsLayer 缩放，消除启动页布局重算开销。"
 }

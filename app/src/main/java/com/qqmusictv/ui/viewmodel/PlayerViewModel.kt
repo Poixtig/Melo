@@ -93,6 +93,29 @@ enum class NowPlayingBackground(private val labelId: Int) {
     }
 }
 
+/**
+ * What the Now Playing screen draws behind the card.
+ *
+ * - [DYNAMIC]: the drifting, album-coloured beat blobs (default).
+ * - [PROJECTOR]: the same blobs pulled to the centre on true black, dissolved to black on every
+ *   edge, so a projected image has no visible boundary. Halo brightness stays constant with the
+ *   beat — only size moves — so the black never pumps.
+ * - [BLACK]: plain black, no blobs, no beat.
+ */
+enum class NowPlayingBackground(private val labelId: Int) {
+    DYNAMIC(R.string.msg_012),
+    PROJECTOR(R.string.msg_013),
+    BLACK(R.string.msg_014),
+    ;
+    val label: String get() = tr(labelId)
+
+
+    companion object {
+        fun fromName(name: String?): NowPlayingBackground =
+            entries.firstOrNull { it.name == name } ?: DYNAMIC
+    }
+}
+
 // Live radio stations (isLive=true). Fixed set — these stream a live Widevine HLS
 // feed via /v1/play/assets, unlike personal/genre stations which return a next-tracks song queue.
 private val LIVE_STATION_IDS = setOf(
@@ -190,14 +213,14 @@ private const val BT_DELTA_MS = 350L
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val repo: MusicRepository,
+    internal val repo: MusicRepository,
     private val moshi: Moshi,
     private val mutPrefs: com.qqmusictv.data.AccountPreferences,
-    private val serverPrefs: ServerPreferences,
+    internal val serverPrefs: ServerPreferences,
     private val lyricsOffsetPrefs: LyricsOffsetPreferences,
     private val crossfadePrefs: com.qqmusictv.data.CrossfadePreferences,
     private val onboardingPrefs: com.qqmusictv.data.OnboardingPreferences,
-    private val webServer: InAppWebServer,
+    internal val webServer: InAppWebServer,
     val beatAnalyzer: BeatAnalyzer,
 ) : ViewModel() {
 
@@ -225,17 +248,10 @@ class PlayerViewModel @Inject constructor(
     val artworkCentered: StateFlow<Boolean> = _state.stablePlayerLayout()
         .onEach { webServer.addLog("LAYOUT", "lyrics layout=${if (it) "centered" else "split"}") }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    private val lyricsFailureNotice = LyricsFailureNotice(viewModelScope)
+    private val lyricsCoordinator = LyricsCoordinator(viewModelScope, repo, webServer, _state)
     private val diskCache = AppDiskCache.get(context)
 
     init {
-        viewModelScope.launch { lyricsFailureNotice.status.collect { notice ->
-            _state.update { current ->
-                if (notice.songId != current.currentSong?.id || notice.generation < current.lyricsNoticeGeneration) current
-                else current.copy(lyricsNotice=notice.phase,lyricsNoticeSongId=notice.songId,
-                    lyricsNoticeGeneration=notice.generation,emptyLyricsNoticeCompletedFor=notice.completedEmptySong)
-            }
-        } }
 
         diskCache.protect("audio") {
             val s = _state.value
@@ -255,7 +271,7 @@ class PlayerViewModel @Inject constructor(
     data class VideoRequest(val song: Song, val autoOpen: Boolean, val startPaused: Boolean = false)
     private val _videoRequest = MutableStateFlow<VideoRequest?>(null)
     val videoRequest: StateFlow<VideoRequest?> = _videoRequest
-    private val _userPlaybackRequests = MutableStateFlow(0L)
+    internal val _userPlaybackRequests = MutableStateFlow(0L)
     val userPlaybackRequests: StateFlow<Long> = _userPlaybackRequests
     fun clearVideoRequest() { _videoRequest.value = null }
 
@@ -267,28 +283,23 @@ class PlayerViewModel @Inject constructor(
     val toasts: SharedFlow<String> = _toasts
     fun toast(msg: String) { _toasts.tryEmit(msg) }
 
-    private var lastErrorKey: String? = null
+    internal var lastErrorKey: String? = null
     private var hasPlayedSomething = false
     var nowPlayingVisible = false
     private var mediaSession: androidx.media3.session.MediaSession? = null
-    fun showEmptyLyricsNotice(songId: String, generation: Long) = lyricsFailureNotice.showWhenReady(songId,generation)
-    private var lyricsJob: kotlinx.coroutines.Job? = null
-    private var lyricsLoadGeneration = 0L
-    // Small cache of already-fetched lyrics, keyed by song id. Lets a track change show its lyrics
-    // instantly (from the N+1 prefetch) instead of blanking to empty and re-fetching — which, in
-    // full-screen lyrics, flashed the view back to the player for a beat.
-    private val lyricsCache = java.util.concurrent.ConcurrentHashMap<String, List<LyricLine>>()
+    fun showEmptyLyricsNotice(songId: String, generation: Long) = lyricsCoordinator.showWhenReady(songId, generation)
+
     private var motionJob: kotlinx.coroutines.Job? = null
-    private var fadeJob: kotlinx.coroutines.Job? = null
-    private var crossfadeInProgress = false
+    internal var fadeJob: kotlinx.coroutines.Job? = null
+    internal var crossfadeInProgress = false
     /** Mirrors [crossfadePrefs] — read on the polling thread, so keep it a plain field. */
-    @Volatile private var crossfadeDurationMs = com.qqmusictv.data.CrossfadePreferences.DEFAULT_MS
-    private var crossfadeExo: ExoPlayer? = null
-    private var cfExoErrListener: Player.Listener? = null  // stored so STATE_ENDED snap can remove it
-    private var prefetchRequestedForSongId: String? = null
-    private var crossfadeSkipSongId: String? = null
+    @Volatile internal var crossfadeDurationMs = com.qqmusictv.data.CrossfadePreferences.DEFAULT_MS
+    internal var crossfadeExo: ExoPlayer? = null
+    internal var cfExoErrListener: Player.Listener? = null  // stored so STATE_ENDED snap can remove it
+    internal var prefetchRequestedForSongId: String? = null
+    internal var crossfadeSkipSongId: String? = null
     /** Song whose crossfade-window decision has already been logged (see pollProgress). */
-    private var cfWindowLoggedForSongId: String? = null
+    internal var cfWindowLoggedForSongId: String? = null
     /** True while the sleep timer's final-5s volume ramp is active (so a cancel can restore volume). */
     private var sleepFadeActive = false
     /** Library song id whose catalog (not-in-library) on-device retry already ran — try once. */
@@ -297,20 +308,20 @@ class PlayerViewModel @Inject constructor(
     /** Avoids re-logging the audio format on every READY (seeks re-enter it). */
     private var lastFormatLoggedFor: String? = null
     /** Pending N+1 prefetch, cancelled whenever a new song starts loading. */
-    private var prefetchJob: kotlinx.coroutines.Job? = null
+    internal var prefetchJob: kotlinx.coroutines.Job? = null
     /** 只负责把下一首的 CDN 地址写进网关缓存，和上面的 N+1 预取互不影响。 */
     private var streamPrefetchJob: kotlinx.coroutines.Job? = null
     /** Bumped on every playQueueItem — a slow async standalone build checks it before
      *  starting playback so rapidly-skipped songs don't each play for a moment. */
-    private var playGen = 0
-    private val playbackRequests = PlaybackRequestGate()
-    private var stationJob: kotlinx.coroutines.Job? = null
+    internal var playGen = 0
+    internal val playbackRequests = PlaybackRequestGate()
+    internal var stationJob: kotlinx.coroutines.Job? = null
     private var relatedQueueJob: kotlinx.coroutines.Job? = null
     private var relatedRequestedGeneration = -1
-    private val sourcePreparation = SourcePreparation()
-    private var attachedSourceGeneration = -1
+    internal val sourcePreparation = SourcePreparation()
+    internal var attachedSourceGeneration = -1
 
-    private var radioRetryJob: kotlinx.coroutines.Job? = null
+    internal var radioRetryJob: kotlinx.coroutines.Job? = null
 
     /** Reserve ownership before fetching a playlist/station outside this ViewModel. */
     fun reservePlaybackRequest(): Long = beginPlaybackSelection()
@@ -322,7 +333,7 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private fun beginPlaybackSelection(): Long {
+    internal fun beginPlaybackSelection(): Long {
         if (_state.value.stationLaunch != null) _state.update { it.copy(stationLaunch = null,
             emptyLyricsNoticeCompletedFor = null, exhaustedEmptyLyricsFor = null) }
         if (sourcePreparation.isPending) {
@@ -365,7 +376,7 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private fun requestAudioFocus() {
+    internal fun requestAudioFocus() {
         if (hasAudioFocus) return
         val result = audioManager?.requestAudioFocus(
             audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN
@@ -454,26 +465,26 @@ class PlayerViewModel @Inject constructor(
     private var cfProc: com.qqmusictv.media.BeatProcessor? = null
 
     /** Hand the beat bus over to the crossfade player once it becomes the one we hear. */
-    private fun promoteCrossfadeBeat() {
+    internal fun promoteCrossfadeBeat() {
         cfProc?.let { beatAnalyzer.activate(it); mainProc = it }
         cfProc = null
     }
 
     /** Crossfade-only player. Own BeatProcessor so it can drive the visuals after the swap. */
     @OptIn(UnstableApi::class)
-    private fun buildCrossfadeExo(): ExoPlayer {
+    internal fun buildCrossfadeExo(): ExoPlayer {
         val proc = beatAnalyzer.newProcessor().also { cfProc = it }
         return PlayerExoFactory.buildCrossfadeExoPlayer(context, proc, aacPreferOmxSelector)
     }
 
     /** True while [player] is the MediaCodec-only radio instance. */
-    private var radioActive = false
+    internal var radioActive = false
     /** Bounded re-prepare attempts after a live-radio decoder/network drop; reset when it recovers. */
     private var radioRecoveries = 0
     private var lastMemWarn = 0L
     /** The station's own cover (station logo, etc.) — shown when paused, since a paused
      *  stream has no "current track". Kept across the metadata track-art swaps. */
-    private var radioStationArt: String? = null
+    internal var radioStationArt: String? = null
 
     /** Warn (throttled) when the device is under memory pressure — the Fire TV reclaims the media
      *  codec when RAM runs low, which is what drops live radio. Thermal isn't readable without
@@ -497,6 +508,11 @@ class PlayerViewModel @Inject constructor(
         try { oldP.removeListener(playerListener); oldP.stop(); oldP.release() } catch (_: Exception) {}
         player = factory().also { it.addListener(playerListener) }
         mediaSession?.release(); mediaSession = buildMediaSession(player)
+    }
+
+    internal fun swapCrossfadedPlayer(cfExo: ExoPlayer) {
+        player = cfExo; crossfadeExo = null; crossfadeInProgress = false
+        mediaSession?.release(); mediaSession = buildMediaSession(cfExo)
     }
 
     /** Leaving radio → restore the FFmpeg-preferring player the rest of playback expects. */
@@ -582,7 +598,7 @@ class PlayerViewModel @Inject constructor(
         _state.update { it.copy(avOnBluetooth = onBt, avLyricsMs = lyricsMs, avOutputLabel = label) }
     }
 
-    private val playerListener = object : Player.Listener {
+    internal val playerListener = object : Player.Listener {
         override fun onMetadata(metadata: androidx.media3.common.Metadata) = onRadioMetadata(metadata)
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             val pos = player.currentPosition
@@ -1060,8 +1076,8 @@ class PlayerViewModel @Inject constructor(
 
     /** A restored track not yet loaded into the player — loaded on the first play press so nothing
      *  (incl. Android media resumption) can auto-start it. */
-    private data class RestoreInfo(val song: Song, val posMs: Long, val full: Boolean)
-    private var pendingRestore: RestoreInfo? = null
+    internal data class RestoreInfo(val song: Song, val posMs: Long, val full: Boolean)
+    internal var pendingRestore: RestoreInfo? = null
 
     private fun startPendingRestore() {
         val r = pendingRestore ?: return
@@ -1257,8 +1273,8 @@ class PlayerViewModel @Inject constructor(
     // Set on every track change; holds the UI clock at 0:00 until the NEW item is actually
     // playing, so the poll loop can't push the outgoing song's elapsed/duration through the
     // window while the standalone source is still building.
-    @Volatile private var awaitingSongStart: String? = null
-    private var failedPreparationSongId: String? = null
+    @Volatile internal var awaitingSongStart: String? = null
+    internal var failedPreparationSongId: String? = null
 
     private fun stopFailedPreparation(song: Song) {
         failedPreparationSongId = song.id
@@ -1273,7 +1289,7 @@ class PlayerViewModel @Inject constructor(
         toast(tr(R.string.msg_027, song.title))
     }
 
-    private fun playQueueItem(idx: Int, skipFadeIn: Boolean = false, userOpened: Boolean = false) {
+    internal fun playQueueItem(idx: Int, skipFadeIn: Boolean = false, userOpened: Boolean = false) {
         requestAudioFocus()
         ensureMainPlayer()      // leaving live radio → restore the FFmpeg-preferring player
         if (_state.value.isLiveRadio) _state.update { it.copy(isLiveRadio = false) }
@@ -1326,7 +1342,7 @@ class PlayerViewModel @Inject constructor(
         awaitingSongStart = song.id
         sourcePreparation.begin(myGen)
         com.qqmusictv.media.GainProcessor.currentTrackKey = song.id   // per-track volume-leveling memory
-        _state.update { it.copy(currentSong = song, song = song, queueIndex = idx, lyrics = lyricsCache[song.id] ?: emptyList(), motionUrl = null, progressMs = 0L, isLoading = true, isPlaying = false) }
+        _state.update { it.copy(currentSong = song, song = song, queueIndex = idx, lyrics = lyricsCoordinator.cached(song.id) ?: emptyList(), motionUrl = null, progressMs = 0L, isLoading = true, isPlaying = false) }
         saveState()
         if (!full && song.previewUrl == null && serverPrefs.getPcServerIp().isEmpty()) {
             stopFailedPreparation(song)
@@ -1458,207 +1474,6 @@ class PlayerViewModel @Inject constructor(
             .onFailure { toast(tr(R.string.msg_031)) }
     }
 
-    private fun showStationLaunch(request: Long, id: String, title: String, artwork: String?, openPlayer: Boolean = true) {
-        pause() // Bookmark the real track before publishing transient station metadata.
-        ++playGen
-        sourcePreparation.cancel(); attachedSourceGeneration = -1; awaitingSongStart = null
-        pendingRestore = null; failedPreparationSongId = null
-        radioRetryJob?.cancel(); radioRetryJob = null
-        prefetchJob?.cancel()
-        stationJob?.cancel(); stationJob = null
-        fadeJob?.cancel(); fadeJob = null; crossfadeInProgress = false
-        crossfadeExo?.let { cf -> cfExoErrListener?.let { cf.removeListener(it) }; cf.stop(); cf.release() }
-        crossfadeExo = null; cfExoErrListener = null
-        player.stop(); player.clearMediaItems(); player.volume = 1f; player.repeatMode = Player.REPEAT_MODE_OFF
-        clearVideoRequest()
-        _state.update { it.copy(stationLaunch = StationLaunch(request, id, title.ifBlank { "QQ音乐 Radio" }, artwork),
-            isPlaying = false, isLoading = true) }
-        if (openPlayer) _userPlaybackRequests.value++
-    }
-
-    fun reserveStationRequest(id: String, title: String, artwork: String?): Long {
-        val request = beginPlaybackSelection()
-        showStationLaunch(request, id, title, artwork)
-        return request
-    }
-
-    fun failStationIfCurrent(request: Long) {
-        if (!playbackRequests.isCurrent(request)) return
-        _state.update { state -> state.stationLaunch?.takeIf { it.request == request }?.let {
-            state.copy(stationLaunch = it.copy(failed = true), isLoading = false, isPlaying = false)
-        } ?: state }
-    }
-
-    fun watchStationRequest(request: Long, job: kotlinx.coroutines.Job) {
-        if (!playbackRequests.isCurrent(request)) { job.cancel(); return }
-        stationJob = job
-        job.invokeOnCompletion { if (playbackRequests.isCurrent(request)) failStationIfCurrent(request) }
-    }
-
-    fun playStation(stationId: String, stationArt: String? = null, stationTitle: String = "QQ音乐 Radio", openPlayer: Boolean = true) {
-        requestAudioFocus()
-        // LIVE radio stations (fixed set) stream a live Widevine HLS feed via /play/assets,
-        // not a next-tracks song queue — route them to the live path.
-        if (stationId in LIVE_STATION_IDS) { playLiveStation(stationId, stationArt, stationTitle, openPlayer); return }
-        val request = playbackRequests.station(stationId)
-        if (request == null) {
-            webServer.addLog("PLR", "station request already pending; ignored duplicate")
-            return
-        }
-        showStationLaunch(request, stationId, stationTitle, stationArt, openPlayer)
-        webServer.addLog("PLR", "station queue requested revision=$request")
-        stationJob = viewModelScope.launch {
-            try {
-                val songs = repo.getStationTracks(stationId).getOrDefault(emptyList())
-                currentCoroutineContext().ensureActive()
-                if (!playbackRequests.isCurrent(request)) {
-                    webServer.addLog("PLR", "discarded stale station queue revision=$request")
-                    return@launch
-                }
-                // Clear before playAlbum invalidates other queue requests; don't cancel ourselves.
-                stationJob = null
-                playbackRequests.finishStation(request)
-                if (songs.isNotEmpty()) playAlbum(songs, openPlayer = false)
-                else stationJob = launchLiveStation(request, stationId, stationArt, stationTitle)
-            } catch (error: Exception) {
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                failStationIfCurrent(request)
-                toast(tr(R.string.msg_032))
-            } finally {
-                playbackRequests.finishStation(request)
-            }
-        }
-    }
-
-    /** "创建电台" from a song — The service exposes a per-song radio whose id is `ra.{catalogId}`
-     *  (verified: song 6799279367 → station ra.6799279367). Library ids resolve to catalog first. */
-    fun createSongStation(song: com.qqmusictv.data.model.Song): kotlinx.coroutines.Job {
-        val request = reserveStationRequest("song-station:${song.id}", tr(R.string.msg_033, song.title), song.artworkUrl(600))
-        return viewModelScope.launch {
-            val catId = song.id.filter { it.isDigit() }.ifEmpty { song.id }
-            currentCoroutineContext().ensureActive()
-            if (!playbackRequests.isCurrent(request)) return@launch
-            if (catId.isEmpty()) { failStationIfCurrent(request); toast(tr(R.string.msg_034, song.title)); return@launch }
-            toast(tr(R.string.msg_035, song.title))
-            playStation("ra.$catId", song.artworkUrl(600), tr(R.string.msg_033, song.title), openPlayer = false)
-        }.also { watchStationRequest(request, it) }
-    }
-
-    /** Genre station — shuffled top songs for the genre, played standalone. */
-    fun playGenreStation(genreId: String): kotlinx.coroutines.Job {
-        val request = beginPlaybackSelection()
-        return viewModelScope.launch {
-            val songs = repo.getGenreStation(genreId).getOrDefault(emptyList())
-            currentCoroutineContext().ensureActive()
-            if (playbackRequests.isCurrent(request) && songs.isNotEmpty()) playAlbum(songs, shuffle = true)
-        }
-    }
-
-    /** Plain internet-radio stream player. Radio UI is currently hidden — kept only so
-     *  RadioScreen still compiles. No ICY song-identification. */
-    @OptIn(UnstableApi::class)
-    fun playInternetRadio(name: String, streamUrl: String, subtitle: String = tr(R.string.msg_036)) {
-        beginPlaybackSelection()
-        ++playGen; sourcePreparation.cancel(); attachedSourceGeneration = playGen
-        awaitingSongStart = null
-        lastErrorKey = null
-        prefetchJob?.cancel()
-        val fakeSong = com.qqmusictv.data.model.Song(
-            id = "radio:$streamUrl", title = name, artistName = subtitle,
-            albumName = "", durationMs = 0L, artworkUrl = null, artworkBgColor = null,
-            previewUrl = null, hasLyrics = false,
-        )
-        _state.update { it.copy(queue = listOf(fakeSong), currentSong = fakeSong, song = fakeSong, queueIndex = 0, lyrics = emptyList(), isFullStream = true, motionUrl = null, isLiveRadio = true, userQueue = emptyList()) }
-        player.setMediaItem(buildMediaItem(fakeSong, streamUrl))
-        player.prepare()
-        player.volume = 1f
-        player.play()
-    }
-
-    /** In-band timed metadata from the live radio stream. The stream ships the current track as ID3
-     *  frames inside each CMAF segment: TIT2 title, TPE1 artist, TALB album, and WXXX artwork URLs
-     *  (390px + 1400px). Fires every segment, so only push a state update when the track changes. */
-    @OptIn(UnstableApi::class)
-    private fun onRadioMetadata(metadata: androidx.media3.common.Metadata) {
-        if (!radioActive) return
-        if (_state.value.stationLaunch?.let { player.currentMediaItem?.mediaId != it.id } == true) return
-        var title: String? = null
-        var artist: String? = null
-        var album: String? = null
-        var art: String? = null
-        var adamId: String? = null
-        for (i in 0 until metadata.length()) {
-            when (val e = metadata.get(i)) {
-                is androidx.media3.extractor.metadata.id3.TextInformationFrame -> {
-                    val v = e.values.firstOrNull()
-                    when (e.id) {
-                        "TIT2", "TT2" -> title = v
-                        "TPE1", "TP1" -> artist = v
-                        "TALB", "TAL" -> album = v
-                    }
-                }
-                is androidx.media3.extractor.metadata.id3.UrlLinkFrame ->
-                    if (e.id == "WXXX") { if (art == null || e.url.contains("1400")) art = e.url }
-                is androidx.media3.extractor.metadata.id3.PrivFrame ->
-                    if (e.owner == "com.apple.radio.adamid")
-                        adamId = String(e.privateData, Charsets.US_ASCII).filter { it.isDigit() }.ifEmpty { null }
-            }
-        }
-        if (title == null && artist == null) return   // a jingle/ping has no track frames
-        val cur = _state.value.currentSong
-        if (cur != null && cur.title == title && cur.artistName == artist) return  // unchanged
-        _state.update {
-            val c = it.currentSong ?: return@update it
-            val s = c.copy(
-                id = adamId ?: c.id,
-                title = title ?: c.title,
-                artistName = artist ?: c.artistName,
-                albumName = album ?: c.albumName,
-                artworkUrl = art ?: c.artworkUrl,
-            )
-            it.copy(currentSong = s, song = s, queue = listOf(s), motionUrl = null, stationLaunch = null)
-        }
-    }
-
-    fun playLiveStation(stationId: String, stationArt: String? = null, stationTitle: String = "QQ音乐 Radio", openPlayer: Boolean = true): kotlinx.coroutines.Job {
-        val request = beginPlaybackSelection()
-        showStationLaunch(request, stationId, stationTitle, stationArt, openPlayer)
-        return launchLiveStation(request, stationId, stationArt, stationTitle).also { stationJob = it }
-    }
-
-    private fun launchLiveStation(request: Long, stationId: String, stationArt: String?, stationTitle: String): kotlinx.coroutines.Job {
-        return viewModelScope.launch {
-          try {
-            val info = repo.getStationStream(stationId).getOrNull() ?: run { failStationIfCurrent(request); return@launch }
-            currentCoroutineContext().ensureActive()
-            if (!playbackRequests.isCurrent(request)) return@launch
-            val url = info.liveStreamUrl ?: run { failStationIfCurrent(request); return@launch }
-            ++playGen; sourcePreparation.cancel(); attachedSourceGeneration = playGen
-            awaitingSongStart = null
-            Log.d("PlayerVM", "playLiveStation id=$stationId url=${url.take(80)}")
-            lastErrorKey = null
-            val art = stationArt ?: radioStationArt
-            radioStationArt = art
-            val fakeSong = com.qqmusictv.data.model.Song(
-                id = stationId, title = stationTitle, artistName = "QQ音乐",
-                albumName = "", durationMs = 0L, artworkUrl = art, artworkBgColor = null,
-                previewUrl = null, hasLyrics = false,
-            )
-            _state.update { it.copy(queue = listOf(fakeSong), currentSong = fakeSong, song = fakeSong, queueIndex = 0, lyrics = emptyList(), isFullStream = true, motionUrl = null, isLiveRadio = true, userQueue = emptyList(), radioStationArt = art) }
-
-            currentCoroutineContext().ensureActive()
-            if (!playbackRequests.isCurrent(request)) return@launch
-            player.setMediaItem(buildMediaItem(fakeSong, url))
-            player.prepare()
-            player.play()
-          } catch (error: Exception) {
-            if (error is kotlinx.coroutines.CancellationException) throw error
-            failStationIfCurrent(request)
-            toast(tr(R.string.msg_032))
-          }
-        }
-    }
-
     fun pause() {
         radioRetryJob?.cancel(); radioRetryJob = null
         sourcePreparation.pause()
@@ -1699,7 +1514,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     /** Fade time advances only while playback is requested, including a buffering partner. */
-    private suspend fun awaitFadePlayback() {
+    internal suspend fun awaitFadePlayback() {
         while (!player.playWhenReady) delay(100)
     }
 
@@ -1789,7 +1604,7 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private fun prefetchSong(song: Song) {
+    internal fun prefetchSong(song: Song) {
         if (!_state.value.isFullStream) return
         if (song.isMusicVideo) return
         // Warm lyrics for the upcoming song so they render the instant it starts.
@@ -1847,147 +1662,9 @@ class PlayerViewModel @Inject constructor(
     // One shared in-flight fetch per song id: a song is often prefetched (as the next track) and then
     // asked for again via loadLyrics when it becomes current. Without this, both fire a full network
     // fetch for the same id at once (seen as two concurrent getLyrics in logcat). Both paths now await
-    // the same Deferred.
-    private val lyricsInFlight = mutableMapOf<String, kotlinx.coroutines.Deferred<List<LyricLine>>>()
+    internal fun loadLyrics(songId: String) = lyricsCoordinator.load(songId)
 
-    private fun fetchLyricsShared(id: String, title: String, artist: String, durationSec: Long): kotlinx.coroutines.Deferred<List<LyricLine>> {
-        lyricsCache[id]?.let { return kotlinx.coroutines.CompletableDeferred(it) }
-        lyricsInFlight[id]?.let { return it }
-        // Register before starting, including immediate failures/cache hits; always release the slot.
-        val d = viewModelScope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-            try {
-                val lines = repo.getLyrics(id, title, artist, durationSec).getOrElse { error ->
-                    if (error is kotlinx.coroutines.CancellationException) throw error
-                    webServer.addLog("LYRICS", "fetch failed song=$id error=${error.javaClass.simpleName}")
-                    emptyList()
-                }
-                if (lines.isNotEmpty()) lyricsCache[id] = lines
-                lines
-            } finally {
-                if (lyricsInFlight[id] === currentCoroutineContext()[kotlinx.coroutines.Job]) lyricsInFlight.remove(id)
-            }
-        }
-        lyricsInFlight[id] = d
-        d.start()
-        return d
-    }
-
-    private fun loadLyrics(songId: String) {
-        lyricsJob?.cancel()
-        lyricsFailureNotice.beginSong(songId)
-        _state.update { it.copy(lyricsNotice=LyricsNoticePhase.Idle,lyricsNoticeSongId=songId,
-            lyricsNoticeGeneration=lyricsFailureNotice.generation,emptyLyricsNoticeCompletedFor=null,
-            exhaustedEmptyLyricsFor=null) }
-        val generation = ++lyricsLoadGeneration
-        lyricsCache[songId]?.let { cached ->
-            if (_state.value.currentSong?.id == songId) _state.update { it.copy(lyrics = cached) }
-            return
-        }
-        val song = _state.value.currentSong?.takeIf { it.id == songId } ?: return
-        fun stillCurrent() = lyricsLoadGeneration == generation &&
-            _state.value.currentSong?.id == songId && !_state.value.isLiveRadio && !song.isMusicVideo
-        lyricsJob = viewModelScope.launch {
-            fetchLyricsWithRetries(
-                isCurrent = ::stillCurrent,
-                fetch = {
-                    val request=fetchLyricsShared(songId,song.title,song.artistName,song.durationMs / 1000)
-                    try {request.await()} catch(e:kotlinx.coroutines.CancellationException) {request.cancel();throw e}
-                },
-                exhausted = {
-                    if(stillCurrent() && _state.value.lyrics.isEmpty()) {
-                        _state.update {it.copy(exhaustedEmptyLyricsFor=songId)}
-                        lyricsFailureNotice.finishEmpty()
-                        webServer.addLog("LYRICS","background retries finished song=$songId; notice eligible")
-                    }
-                },
-                publish = { lines ->
-                    _state.update { if (stillCurrent()) it.copy(lyrics = lines) else it }
-                },
-                report = { attempt, count, error ->
-                    lyricsFailureNotice.report(attempt, count)
-                    webServer.addLog("LYRICS", "song=$songId attempt=$attempt/3 lines=$count" +
-                        (error?.let { " error=${it.javaClass.simpleName}" } ?: "") +
-                        if (count == 0 && attempt == 3) " exhausted" else "")
-                },
-            )
-        }
-    }
-
-    /** Warm the lyrics cache for an upcoming song so a track change shows them with no blank flash. */
-    private fun prefetchLyrics(song: Song) {
-        if (lyricsCache.containsKey(song.id) || lyricsInFlight.containsKey(song.id)) return
-        fetchLyricsShared(song.id, song.title, song.artistName, song.durationMs / 1000)
-    }
-
-    internal fun loadMotion(songId: String) {
-        motionJob?.cancel()
-        _state.update { it.copy(motionUrl = null) }
-        if (!_state.value.motionArtworkEnabled) return   // off → don't even fetch the motion URL
-        motionJob = viewModelScope.launch {
-            repo.getMotion(songId).onSuccess { url ->
-                if (_state.value.currentSong?.id == songId && _state.value.motionArtworkEnabled)
-                    _state.update { it.copy(motionUrl = url) }
-            }
-        }
-    }
-
-    private fun enrichSongIds(songId: String) = viewModelScope.launch {
-        repo.getSong(songId).onSuccess { enriched ->
-            if (enriched.artistId == null && enriched.albumId == null) return@onSuccess
-            _state.update { s ->
-                val updatedQueue = s.queue.map { q -> if (q.id == songId) q.copy(artistId = enriched.artistId ?: q.artistId, albumId = enriched.albumId ?: q.albumId) else q }
-                val updatedSong  = s.currentSong?.takeIf { it.id == songId }?.copy(artistId = enriched.artistId ?: s.currentSong.artistId, albumId = enriched.albumId ?: s.currentSong.albumId)
-                s.copy(queue = updatedQueue, currentSong = updatedSong ?: s.currentSong, song = updatedSong ?: s.song)
-            }
-        }
-    }
-
-    suspend fun lookupSongIds(songId: String): Pair<String?, String?> =
-        repo.getSong(songId).getOrNull()?.let { it.artistId to it.albumId } ?: (null to null)
-
-    suspend fun lookupSongIds(song: com.qqmusictv.data.model.Song): Pair<String?, String?> {
-        val isNetease = song.id.startsWith("ncm_")
-        fun validArtist(id: String?): String? = id?.takeIf {
-            it.isNotBlank() && if (isNetease) it.startsWith("ncm_ar_") else (!it.startsWith("ncm_") && !it.startsWith("ne:"))
-        }
-        fun validAlbum(id: String?): String? = id?.takeIf {
-            it.isNotBlank() && if (isNetease) it.startsWith("ncm_al_") else (!it.startsWith("ncm_") && !it.startsWith("ne:"))
-        }
-
-        var artistId = validArtist(song.artistId)
-        var albumId = validAlbum(song.albumId)
-        if (artistId != null && albumId != null) return artistId to albumId
-
-        repo.getSong(song.id).getOrNull()?.let { detail ->
-            if (artistId == null) artistId = validArtist(detail.artistId)
-            if (albumId == null) albumId = validAlbum(detail.albumId)
-        }
-        if (artistId == null || albumId == null) {
-            val query = listOf(song.title, song.artistName).filter { it.isNotBlank() }.joinToString(" ").trim()
-            if (query.isNotBlank()) {
-                repo.searchBySource(query, isNetease = isNetease, limit = 8).getOrNull()?.let { res ->
-                    val matchedSong = res.songs.firstOrNull {
-                        it.id == song.id || it.title.equals(song.title, ignoreCase = true)
-                    } ?: res.songs.firstOrNull()
-                    if (artistId == null) {
-                        artistId = validArtist(matchedSong?.artistId)
-                            ?: res.artists.firstNotNullOfOrNull { validArtist(it.id) }
-                    }
-                    if (albumId == null) {
-                        albumId = validAlbum(matchedSong?.albumId)
-                            ?: res.albums.firstNotNullOfOrNull { validAlbum(it.id) }
-                    }
-                }
-            }
-        }
-        if (artistId == null && song.artistName.isNotBlank()) {
-            repo.searchBySource(song.artistName, isNetease = isNetease, limit = 5).getOrNull()?.let { res ->
-                artistId = res.artists.firstNotNullOfOrNull { validArtist(it.id) }
-                    ?: res.songs.firstNotNullOfOrNull { validArtist(it.artistId) }
-            }
-        }
-        return artistId to albumId
-    }
+    internal fun prefetchLyrics(song: Song) = lyricsCoordinator.prefetch(song)
 
     private var lastAutoSaveMs = 0L
     private var lastProgressPushMs = 0L
@@ -2070,182 +1747,15 @@ class PlayerViewModel @Inject constructor(
                 }
             }
 
-            // Crossfade: old player fades out over 5s; new player fades IN only for the last 3s
             if (playing && playState == Player.STATE_READY && !crossfadeInProgress) {
-                val dur = player.duration
-                val pos = player.currentPosition
-                val remaining = dur - pos
-                val s = _state.value
-                val nextIdx = s.queueIndex + 1
-                // Repeat One replays the current song, so there is no "next" to fade
-                // into — fading would swap in the wrong track entirely. Repeat All on
-                // the last song wraps to index 0, but only if that isn't the same song.
-                val wrapsToStart = s.repeatMode == RepeatMode.All &&
-                    nextIdx >= s.queue.size && s.queue.size > 1
-                val hasNext = s.repeatMode != RepeatMode.One &&
-                    (s.userQueue.isNotEmpty() || nextIdx < s.queue.size || wrapsToStart)
-                val configuredCrossfadeMs=crossfadeDurationMs
-                if (dur > 0 && remaining in 1..configuredCrossfadeMs && hasNext &&
-                    com.qqmusictv.data.CrossfadePreferences.isEnabled(s.crossfadeEnabled,configuredCrossfadeMs)) {
-                    val nextSong = s.userQueue.firstOrNull()
-                        ?: s.queue.getOrNull(nextIdx)
-                        ?: s.queue.firstOrNull().takeIf { wrapsToStart }
-                    if (cfWindowLoggedForSongId != s.queue.getOrNull(s.queueIndex)?.id) {
-                        webServer.addLog("CFXO", "crossfade window: remaining=${remaining}ms next=${nextSong?.title} isFullStream=${s.isFullStream} enabled=${s.crossfadeEnabled} skip=${nextSong?.id == crossfadeSkipSongId}")
-                    }
-                    // Gapless: consecutive tracks off the same album were often mastered
-                    // to run continuous (live records, mixes, segued sides). Fading them
-                    // talks over the transition the artist built, so hand off cleanly
-                    // instead. albumId is null on some library rows — fall back to name.
-                    val cur = s.queue.getOrNull(s.queueIndex)
-                    val sameAlbum = cur != null && nextSong != null &&
-                        (if (cur.albumId != null && nextSong.albumId != null) cur.albumId == nextSong.albumId
-                         else cur.albumName.isNotBlank() && cur.albumName == nextSong.albumName)
-                    val consecutive = cur?.trackNumber != null && nextSong?.trackNumber != null &&
-                        nextSong.trackNumber == cur.trackNumber + 1
-                    val gapless = sameAlbum && consecutive && s.userQueue.isEmpty()
-                    // Log once per song, not once per 200ms poll — this block re-evaluates
-                    // for the whole crossfade window and each addLog is an HTTP POST.
-                    if (cfWindowLoggedForSongId != cur?.id) {
-                        cfWindowLoggedForSongId = cur?.id
-                        if (gapless) {
-                            webServer.addLog("CFXO", "gapless: same album consecutive tracks — no fade into ${nextSong?.title}")
-                        }
-                    }
-                    if (nextSong != null && s.isFullStream && !gapless && nextSong.id != crossfadeSkipSongId) {
-                        crossfadeInProgress = true
-                        val cfExo = buildCrossfadeExo().also { e ->
-                            e.volume = 0f
-                            e.setMediaItem(buildMediaItem(nextSong, repo.streamUrl(nextSong.id)))
-                            e.prepare()
-                            e.play()
-                        }
-                        val preFadeQueue = s.queue; val preFadeIdx = s.queueIndex; val preFadeUserQueue = s.userQueue
-                        val newUserQueue = if (s.userQueue.isNotEmpty()) s.userQueue.drop(1) else s.userQueue
-                        val newQueue = if (s.userQueue.isNotEmpty()) {
-                            s.queue.toMutableList().also { it.add((s.queueIndex + 1).coerceIn(0, it.size), nextSong) }
-                        } else s.queue
-                        // Repeat All off the end of the queue wraps to 0; coerceIn would
-                        // otherwise clamp to lastIndex and leave the index on the song
-                        // we're fading *out* of.
-                        val actualNextIdx = if (wrapsToStart && s.userQueue.isEmpty()) 0
-                            else (s.queueIndex + 1).coerceIn(0, newQueue.lastIndex)
-                        val errListener = object : Player.Listener {
-                            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                                webServer.addLog("CFXO", "cfExo error: ${error.errorCodeName} — restoring old player")
-                                fadeJob?.cancel()
-                                crossfadeInProgress = false; crossfadeExo = null; cfExoErrListener = null
-                                crossfadeSkipSongId = nextSong.id
-                                cfExo.removeListener(this); cfExo.release()
-                                player.volume = 1f
-                                val prevSong = preFadeQueue.getOrNull(preFadeIdx)
-                                _state.update { it.copy(
-                                    currentSong = prevSong, song = prevSong, lyrics = emptyList(), motionUrl = null,
-                                    queue = preFadeQueue, queueIndex = preFadeIdx, userQueue = preFadeUserQueue,
-                                )}
-                                if (prevSong != null) { loadLyrics(prevSong.id); loadMotion(prevSong.id) }
-                            }
-                        }
-                        cfExoErrListener = errListener
-                        cfExo.addListener(errListener)
-                        crossfadeExo = cfExo
-                        val oldPlayer = player
-                        _state.update { it.copy(
-                            currentSong = nextSong, song = nextSong, lyrics = emptyList(), motionUrl = null,
-                            queue = newQueue, queueIndex = actualNextIdx, userQueue = newUserQueue,
-                            progressMs = 0L,
-                        )}
-                        loadLyrics(nextSong.id); loadMotion(nextSong.id)
-                        if (nextSong.artistId == null || nextSong.albumId == null) enrichSongIds(nextSong.id)
-                        val fadeDurationMs = remaining.coerceIn(300L, configuredCrossfadeMs)
-                        // Cancel the song-start fade-in first. On a track shorter than
-                        // ~2x the crossfade length the two windows overlap, and without
-                        // this both jobs drive the same player's volume — one up, one
-                        // down — and the old job is orphaned when the field is reassigned.
-                        fadeJob?.cancel()
-                        fadeJob = viewModelScope.launch {
-                            val steps = 50
-                            val stepMs = fadeDurationMs / steps
-                            val startVol = oldPlayer.volume
-                            // Hand the beat bus to the incoming song once it's the louder
-                            // one. Otherwise the visuals pulse to the outgoing song's tail
-                            // (often a quiet outro) for the whole crossfade and read as dead.
-                            var beatPromoted = false
-                            for (i in 1..steps) {
-                                awaitFadePlayback()
-                                val frac = i.toFloat() / steps
-                                oldPlayer.volume = (startVol * (1f - frac)).coerceAtLeast(0f)
-                                cfExo.volume = frac.coerceAtMost(1f)
-                                if (!beatPromoted && frac >= 0.5f && cfExo.playbackState == Player.STATE_READY) {
-                                    promoteCrossfadeBeat(); beatPromoted = true
-                                }
-                                delay(stepMs)
-                            }
-                            if (!crossfadeInProgress || crossfadeExo == null) {
-                                webServer.addLog("CFXO", "cfExo released during fade — aborting swap")
-                                return@launch
-                            }
-                            // If cfExo is still buffering (cache not ready), give it a short grace
-                            // period. The old song loops while we wait, so waiting long is worse
-                            // than bailing — and if the server is down it's never coming.
-                            if (cfExo.playbackState == Player.STATE_BUFFERING) {
-                                val waitMs = if (serverPrefs.serverReachable) 8_000L else 0L
-                                webServer.addLog("CFXO", "cfExo buffering after fade — waiting ${waitMs}ms (reachable=${serverPrefs.serverReachable})")
-                                oldPlayer.volume = 1f
-                                val deadline = System.currentTimeMillis() + waitMs
-                                while (cfExo.playbackState == Player.STATE_BUFFERING
-                                    && System.currentTimeMillis() < deadline
-                                    && crossfadeInProgress) {
-                                    delay(100)
-                                    awaitFadePlayback()
-                                }
-                            }
-                            awaitFadePlayback()
-                            if (!crossfadeInProgress || crossfadeExo == null) {
-                                webServer.addLog("CFXO", "cfExo released while waiting for ready — aborting")
-                                return@launch
-                            }
-                            if (cfExo.playbackState == Player.STATE_READY) {
-                                // Quick 1s crossfade if we had to wait
-                                val qSteps = 10
-                                repeat(qSteps) { i ->
-                                    awaitFadePlayback()
-                                    val f = (i + 1).toFloat() / qSteps
-                                    oldPlayer.volume = (1f - f).coerceAtLeast(0f)
-                                    cfExo.volume = f.coerceAtMost(1f)
-                                    delay(100)
-                                }
-                                oldPlayer.removeListener(playerListener)
-                                oldPlayer.volume = 0f; oldPlayer.stop(); oldPlayer.release()
-                                cfExo.removeListener(errListener); cfExoErrListener = null
-                                cfExo.addListener(playerListener)
-                                player = cfExo; crossfadeExo = null; crossfadeInProgress = false
-                                promoteCrossfadeBeat()
-                                webServer.addLog("CFXO", "fade complete → cfExo isPlaying=${cfExo.isPlaying}")
-                                mediaSession?.release(); mediaSession = buildMediaSession(cfExo)
-                                _state.update { it.copy(isPlaying = cfExo.isPlaying) }
-                                val sNow = _state.value
-                                val prefetchNext = sNow.userQueue.firstOrNull() ?: sNow.queue.getOrNull(sNow.queueIndex + 1)
-                                if (prefetchNext != null && prefetchRequestedForSongId != prefetchNext.id) {
-                                    prefetchRequestedForSongId = prefetchNext.id; prefetchSong(prefetchNext)
-                                }
-                            } else {
-                                webServer.addLog("CFXO", "cfExo state=${cfExo.playbackState} — giving up, playing next directly")
-                                crossfadeInProgress = false; crossfadeExo = null; cfExoErrListener = null
-                                try { cfExo.removeListener(errListener); cfExo.stop(); cfExo.release() } catch (_: Exception) {}
-                                oldPlayer.volume = 1f
-                                playQueueItem(_state.value.queueIndex, skipFadeIn = true)
-                            }
-                        }
-                    }
-                }
+                maybeTriggerCrossfade(player.duration, player.currentPosition)
             }
 
             delay(if (playing && nowPlayingVisible) 200L else if (playing) 1_000L else 500L)
         }
     }
 
-    private fun buildMediaItem(song: Song, uri: String) = MediaItem.Builder()
+    internal fun buildMediaItem(song: Song, uri: String) = MediaItem.Builder()
         .setMediaId(song.id)
         .setUri(uri)
         .setMediaMetadata(
@@ -2314,7 +1824,7 @@ class PlayerViewModel @Inject constructor(
         audioDeviceCallback = null
         saveState()
         if (bookmarkWriterDelegate.isInitialized()) bookmarkWriter.close()
-        lyricsJob?.cancel()
+        lyricsCoordinator.cancel()
         motionJob?.cancel()
         stationJob?.cancel()
         relatedQueueJob?.cancel()
