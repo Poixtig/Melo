@@ -132,7 +132,7 @@ fun DevMenuScreen(
                             tx("QQ 音乐账号", "QQ Music account"),
                             if (qqLoggedIn) tr(R.string.msg_368) else tr(R.string.msg_361),
                             trailing = if (qqLoggedIn) tr(R.string.msg_366) else tr(R.string.msg_367),
-                            modifier = if (contentFocusRequester != null) Modifier.then(Modifier.let { androidx.compose.ui.focus.run { it.focusRequester(contentFocusRequester) else Modifier,
+                            modifier = if (contentFocusRequester != null) Modifier.focusRequester(contentFocusRequester) else Modifier,
                         ) { showQQNativeQr = true }
                         if (qqLoggedIn) {
                             SettingDivider()
