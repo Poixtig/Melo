@@ -158,7 +158,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
         if (startupCanDismiss) {
             withFrameNanos { }
             onStartupReady()
-            if (!showOnboarding && !initialStartupFocused && !isOnNowPlaying) {
+            if (!showOnboarding && !initialStartupFocused && navController.currentDestination?.route != Screen.NowPlaying.route) {
                 initialStartupFocused = true
                 requestTabFocus(TopNavTab.Browse)
             }

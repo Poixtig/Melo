@@ -75,7 +75,6 @@ internal fun HomeSectionRow(
             .then(if (first) Modifier.focusRequester(boundary.firstReq) else Modifier)
             .then(if (last) Modifier.focusRequester(boundary.lastReq) else Modifier)
             .focusProperties {
-                if (boundary.nextFirstReq == null) down = FocusRequester.Cancel
             }
     }
 
