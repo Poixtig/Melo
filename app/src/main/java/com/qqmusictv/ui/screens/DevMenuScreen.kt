@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -57,6 +58,7 @@ fun DevMenuScreen(
     onDataRefresh: () -> Unit = {},
     onReturnToTab: (() -> Unit)? = null,
     tabBarFocused: Boolean = false,
+    contentFocusRequester: androidx.compose.ui.focus.FocusRequester? = null,
     modifier: Modifier = Modifier,
 ) {
     val vm: DevMenuViewModel = hiltViewModel()
@@ -125,22 +127,13 @@ fun DevMenuScreen(
 
             item {
                 Box(Modifier.returnToTabOnUp(onReturnToTab)) {
-                    SettingsSection(tx("音乐源与账号", "Music source & accounts")) {
-                        Stepper(
-                            tx("启动默认浏览音源", "Default browse source"),
-                            tx(activeSource.labelZh, activeSource.labelEn),
-                            tx("资料库与播放已自动双源互通；此处仅设浏览与搜索默认音源（也可在页面顶部直接切换）", "Library & playback are dual-source; sets default Browse/Search source"),
-                            onDec = {
-                                val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
-                                com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
-                            },
-                            onInc = {
-                                val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
-                                com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
-                            }
-                        )
-                        SettingDivider()
-                        ActionSettingRow(tx("QQ 音乐账号", "QQ Music account"), if (qqLoggedIn) tr(R.string.msg_368) else tr(R.string.msg_361), trailing = if (qqLoggedIn) tr(R.string.msg_366) else tr(R.string.msg_367)) { showQQNativeQr = true }
+                    SettingsSection(tx("音乐账号", "Music accounts")) {
+                        ActionSettingRow(
+                            tx("QQ 音乐账号", "QQ Music account"),
+                            if (qqLoggedIn) tr(R.string.msg_368) else tr(R.string.msg_361),
+                            trailing = if (qqLoggedIn) tr(R.string.msg_366) else tr(R.string.msg_367),
+                            modifier = if (contentFocusRequester != null) Modifier.then(Modifier.let { androidx.compose.ui.focus.run { it.focusRequester(contentFocusRequester) else Modifier,
+                        ) { showQQNativeQr = true }
                         if (qqLoggedIn) {
                             SettingDivider()
                             ActionSettingRow(tx("退出 QQ 音乐登录", "Sign out QQ Music"), tx("清除本机保存的 QQ 音乐登录状态", "Remove the QQ Music sign-in saved on this TV"), danger = true) { confirmLogout = true }
@@ -414,6 +407,7 @@ fun DevMenuScreen(
         }
         com.qqmusictv.ui.components.ConfirmationDialog(title = title, message = message,
             confirmLabel = if (update.phase == "available") tx("更新", "Update") else tx("确定", "OK"),
+            focusConfirm = update.phase == "available",
             onDismiss = vm::dismissUpdateResult,
             onConfirm = { when (update.phase) { "available" -> vm.downloadUpdate(); "permission" -> { vm.dismissUpdateResult(); vm.installUpdate() }; else -> vm.dismissUpdateResult() } })
     }
@@ -606,14 +600,14 @@ private fun SectionLabel(text: String) {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun ActionSettingRow(label: String, description: String, trailing: String? = null, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+private fun ActionSettingRow(label: String, description: String, trailing: String? = null, danger: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val rowShape = RoundedCornerShape(12.dp)
     val noBorder = Border(BorderStroke(0.dp, Color.Transparent))
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             focusedContainerColor = Color.Transparent,

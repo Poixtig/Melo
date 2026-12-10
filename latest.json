@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.6",
-  "versionCode": 28,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.6/Melo-v0.4.6-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.6/Melo-v0.4.6-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.6",
-  "notes": "Melo v0.4.6（原生 QQ 扫码登录 + 浏览/搜索页内一键切源 + 锚定歌曲旁菜单与全局焦点围栏 + 退出播放页去抖）：\n1. 全新仿网易云风格「原生 QQ 音乐扫码登录」弹窗，支持手机 QQ 直接扫码与状态轮询，并提供「微信扫码」一键切换；退出 QQ 音乐登录时彻底三清（本地凭证 + WebView Cookie/存储 + 音频流缓存），根治退登后秒变假已登录；\n2. QQ 曲目播放受限或登录过期时给出清晰提示并停止连续空跳整张歌单；\n3. 浏览页与搜索页顶部新增轻量音源切换胶囊（QQ 音乐 / 网易云），一键切源即刻刷新；设置页「当前音乐源」更名为「启动默认浏览音源」；\n4. 歌单/专辑/资料库/搜索的歌曲操作菜单统一升级为独立窗口锚定浮层，停靠在歌曲行右侧不遮挡封面，首项「下一首播放」封顶、末项「前往专辑」封底、左右禁出，按返回键原地稳停零上跳；\n5. 全站确认弹窗、添加到歌单、扫码弹窗与播放页菜单统一加上下左右焦点围栏，根治飞焦死锁；\n6. 修复从浏览页进入播放页后按返回退出时的页面异常抖动。"
+  "versionName": "0.4.7",
+  "versionCode": 29,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.7/Melo-v0.4.7-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.7/Melo-v0.4.7-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.7",
+  "notes": "Melo v0.4.7（音源胶囊精修 + 设置页焦点修复 + 更新日志可滚动 + 浏览页双源精选重构）：\n1. 重构浏览/搜索页顶部「QQ 音乐 / 网易云音乐」切换胶囊，放大内边距与行高并对齐液态玻璃质感，彻底告别文字贴边；\n2. 删除设置页多余的「启动默认浏览音源」行，并为设置页首项绑定专属焦点入口，根治进入设置页按不下去与卡死；\n3. 更新弹窗正文支持滚动查看（按上下键即可翻阅），底部「取消 / 更新」按钮永远固定可见且自动高亮「更新」，长更新日志不再遮挡按钮；\n4. 网易云浏览页升级：首行推出「为你推荐」大卡片歌单——包含「每日推荐」（完整 30 首曲目歌单）、官方每日更新的「私人雷达」与「时光雷达」、以及「私人 FM」；\n5. QQ 音乐浏览页彻底去重瘦身：砍掉重复的第二轮榜单与语种货架，把「每日 30 首」与「猜你喜欢」整理为「为你推荐」大卡片歌单，并加入双源内存缓存，切源瞬间丝滑不卡顿。"
 }

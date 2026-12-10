@@ -125,6 +125,7 @@ class BrowseViewModel @Inject constructor(
     )
     private var loadJob: kotlinx.coroutines.Job? = null
     private var loadedKey = cacheKey(mutPrefs.getMUT())
+    private val memCacheBySource = mutableMapOf<com.qqmusictv.data.netease.MeloSourceMode, List<BrowseShelf>>()
 
     init {
         // Restore this account's last successful shelves before refreshing. Read/parse away from
@@ -143,10 +144,16 @@ class BrowseViewModel @Inject constructor(
     fun load(force: Boolean = false) {
         if (!force && _state.value.isLoading) return
         loadJob?.cancel()
+        val src = com.qqmusictv.data.netease.NeteaseEngine.activeSource()
         val key = cacheKey(mutPrefs.getMUT())
-        val cached = if (loadedKey == key) _state.value.shelves.filter(BrowseFeedPolicy::hasContent) else emptyList()
+        val cached = memCacheBySource[src]?.takeIf { it.isNotEmpty() }
+            ?: if (loadedKey == key) _state.value.shelves.filter(BrowseFeedPolicy::hasContent) else emptyList()
         loadedKey = key
-        _state.value = BrowseUiState(isLoading = true, shelves = cached)
+        if (cached.isNotEmpty()) {
+            _state.value = BrowseUiState(isLoading = false, shelves = cached)
+        } else {
+            _state.value = BrowseUiState(isLoading = true, shelves = _state.value.shelves)
+        }
         loadJob = viewModelScope.launch {
             fetch(key, cached)
         }
@@ -172,6 +179,7 @@ class BrowseViewModel @Inject constructor(
                 }
                 android.util.Log.d("QQBrowse", "fresh titles=${fresh.map { "${it.title}(a=${it.albums.size},v=${it.videos.size})" }}")
                 val visible = BrowseFeedPolicy.select(fresh, cached)
+                if (visible.isNotEmpty()) memCacheBySource[com.qqmusictv.data.netease.NeteaseEngine.activeSource()] = visible
                 _state.value = BrowseUiState(isLoading = false, shelves = visible)
                 if (fresh.isNotEmpty()) {
                     withContext(Dispatchers.IO) {
@@ -270,9 +278,9 @@ fun BrowseScreen(
         val personalizedTitles = setOf("猜你喜欢", "每日30首", "每日推荐", "私人 FM")
         val orderedShelves = run {
             val (_, rest) = state.shelves.partition { it.title in personalizedTitles }
-            val (charts, rest2) = rest.partition { it.title.contains("榜") }
-            val (picks, others) = rest2.partition { it.title.contains("推荐") }
-            charts + others + picks
+            val (forYou, rest1) = rest.partition { it.title == "为你推荐" }
+            val (charts, rest2) = rest1.partition { it.title.contains("榜") }
+            forYou + charts + rest2
         }
         val personalizedShelves = state.shelves.filter { it.title in personalizedTitles }
         android.util.Log.d("QQBrowse", "orderedShelves=${orderedShelves.map { "${it.title}(a=${it.albums.size},v=${it.videos.size})" }}")

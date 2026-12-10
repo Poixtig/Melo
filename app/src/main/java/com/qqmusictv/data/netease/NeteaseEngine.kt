@@ -220,39 +220,80 @@ object NeteaseEngine {
         }
     }
 
-    suspend fun home(): List<Pair<String, List<AlbumDto>>> = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        homeCache?.let { (ts, cached) -> if (now - ts < CACHE_TTL_MS && cached.isNotEmpty()) return@withContext cached }
-        coroutineScope {
-            val refreshJob = async { refreshTokenIfNeeded() }
-            val recDef = async { personalizedPlaylists(20) }
-            refreshJob.await()
-            val recAll = recDef.await().distinctBy { it.id }
-            val sections = ArrayList<Pair<String, List<AlbumDto>>>()
-            if (recAll.isNotEmpty()) sections.add("网易云精选推荐" to recAll.take(18))
-            if (sections.isNotEmpty()) homeCache = System.currentTimeMillis() to sections
-            sections
-        }
+    suspend fun home(): List<Pair<String, List<AlbumDto>>> = emptyList()
+
+    private suspend fun fetchPlaylistCard(playlistId: Long, fallbackTitle: String, subtitle: String): AlbumDto? = withContext(Dispatchers.IO) {
+        runCatching {
+            http.newCall(post("https://music.163.com/api/v6/playlist/detail", mapOf("id" to playlistId.toString(), "n" to "1", "s" to "0"))).execute().use { r ->
+                val pl = JSONObject(r.body?.string().orEmpty()).optJSONObject("playlist") ?: return@use null
+                AlbumDto(
+                    id = "pl.ncm_$playlistId",
+                    title = pl.optString("name").ifBlank { fallbackTitle },
+                    artistName = subtitle,
+                    artworkUrl = pl.optString("coverImgUrl").replace("http://", "https://").takeIf { it.isNotBlank() },
+                    artworkBgColor = null,
+                    releaseDate = null,
+                    trackCount = pl.optInt("trackCount", 0),
+                )
+            }
+        }.getOrNull()
     }
 
     suspend fun browse(): List<HomeSection> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         browseCache?.let { (ts, cached) -> if (now - ts < CACHE_TTL_MS && cached.isNotEmpty()) return@withContext cached }
         coroutineScope {
+            val refreshJob = async { refreshTokenIfNeeded() }
             val dailyDef = async { dailyRecommendSongs() }
             val fmDef = async { personalFmSongs() }
+            val privateRadarDef = async { fetchPlaylistCard(3136952023L, "私人雷达", "每日更新 · 网易云官方") }
+            val timeRadarDef = async { fetchPlaylistCard(5320167908L, "时光雷达", "每日更新 · 网易云官方") }
             val chartsDef = async { toplistPlaylists() }
             val recDef = async { personalizedPlaylists(20) }
+            refreshJob.await()
+
             val out = ArrayList<HomeSection>()
             val daily = dailyDef.await()
-            if (daily.isNotEmpty()) out.add(HomeSection("每日推荐", videos = daily))
             val fm = fmDef.await()
-            if (fm.isNotEmpty()) out.add(HomeSection("私人 FM", videos = fm))
+            val forYouCards = ArrayList<AlbumDto>()
+            if (daily.isNotEmpty()) {
+                forYouCards.add(
+                    AlbumDto(
+                        id = "pl.ncm_daily",
+                        title = "每日推荐",
+                        artistName = "根据你的口味每日更新 · ${daily.size} 首",
+                        artworkUrl = daily.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl,
+                        artworkBgColor = null,
+                        releaseDate = null,
+                        trackCount = daily.size,
+                    )
+                )
+            }
+            privateRadarDef.await()?.let { forYouCards.add(it) }
+            timeRadarDef.await()?.let { forYouCards.add(it) }
+            if (fm.isNotEmpty()) {
+                forYouCards.add(
+                    AlbumDto(
+                        id = "pl.ncm_fm",
+                        title = "私人 FM",
+                        artistName = "随心漫游推荐",
+                        artworkUrl = fm.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl,
+                        artworkBgColor = null,
+                        releaseDate = null,
+                        trackCount = fm.size,
+                    )
+                )
+            }
             val seenIds = HashSet<String>()
+            forYouCards.forEach { seenIds.add(it.id) }
+            val recAll = recDef.await().filter { seenIds.add(it.id) }
+            if (forYouCards.size < 6 && recAll.isNotEmpty()) {
+                forYouCards.addAll(recAll.take(6 - forYouCards.size))
+            }
+            if (forYouCards.isNotEmpty()) out.add(HomeSection("为你推荐", forYouCards, style = "spotlight"))
             val charts = chartsDef.await().filter { seenIds.add(it.id) }
             if (charts.isNotEmpty()) out.add(HomeSection("网易云排行榜", charts))
-            val rec = recDef.await().filter { seenIds.add(it.id) }
-            if (rec.isNotEmpty()) out.add(HomeSection("精选歌单", rec.take(18)))
+            if (recAll.isNotEmpty()) out.add(HomeSection("精选歌单", recAll.take(18)))
             if (out.isNotEmpty()) browseCache = System.currentTimeMillis() to out
             out
         }
@@ -476,6 +517,16 @@ object NeteaseEngine {
 
     suspend fun playlistDetail(rawId: String): Pair<PlaylistDto, List<SongDto>> = withContext(Dispatchers.IO) {
         val pid = rawId.removePrefix("pl.").removePrefix("ncm_")
+        if (pid == "daily") {
+            val songs = dailyRecommendSongs()
+            val cover = songs.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl
+            return@withContext PlaylistDto("pl.ncm_daily", "每日推荐", "网易云音乐 · 每日更新", cover, null, "根据你的音乐品味每天生成 30 首精选歌曲") to songs
+        }
+        if (pid == "fm") {
+            val songs = personalFmSongs()
+            val cover = songs.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl
+            return@withContext PlaylistDto("pl.ncm_fm", "私人 FM", "网易云音乐 · 随心推荐", cover, null, "为你实时生成的私人 FM 曲库") to songs
+        }
         val fallbackMeta = PlaylistDto("pl.ncm_$pid", "网易云歌单", "网易云音乐", null, null, null)
         runCatching {
             val ids = ArrayList<Long>(); val initial = ArrayList<SongDto>(); var meta = fallbackMeta

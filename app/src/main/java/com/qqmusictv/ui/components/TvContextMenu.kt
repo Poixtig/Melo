@@ -240,48 +240,52 @@ fun SourceSwitcherPill(
     val pillShape = RoundedCornerShape(999.dp)
     Row(
         modifier = modifier
+            .height(48.dp)
             .clip(pillShape)
-            .background(AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF222226)), pillShape)
-            .border(0.75.dp, AppPalette.adaptive(Color(0x22000000), Color(0x28FFFFFF)), pillShape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .background(AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xCC1C1E26)), pillShape)
+            .border(1.dp, AppPalette.adaptive(Color(0x22000000), Color(0x33FFFFFF)), pillShape)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        listOf(MeloSourceMode.QQ to "QQ 音乐", MeloSourceMode.NETEASE to "网易云").forEach { (mode, label) ->
+        listOf(MeloSourceMode.QQ to "QQ 音乐", MeloSourceMode.NETEASE to "网易云音乐").forEach { (mode, label) ->
             val selected = activeSource == mode
             var focused by remember { mutableStateOf(false) }
             val bg = when {
-                focused -> AppPalette.accent
-                selected -> AppPalette.adaptive(Color.White, Color(0xFF3A3A40))
+                focused -> Color.White
+                selected -> AppPalette.adaptive(Color.White, Color(0x3DFFFFFF))
                 else -> Color.Transparent
             }
             val fg = when {
-                focused -> Color.White
-                selected -> AppPalette.primary
-                else -> AppPalette.secondary
+                focused -> Color(0xFF141519)
+                selected -> AppPalette.adaptive(Color(0xFF1D1D1F), Color.White)
+                else -> AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB5BAC6))
             }
             val noBorder = Border(BorderStroke(0.dp, Color.Transparent))
             TouchSurface(
                 onClick = { if (!selected) onSelect(mode) },
                 modifier = Modifier
-                    .height(32.dp)
+                    .height(40.dp)
                     .onFocusChanged { focused = it.isFocused },
                 shape = ClickableSurfaceDefaults.shape(pillShape),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = bg,
-                    focusedContainerColor = AppPalette.accent,
+                    focusedContainerColor = Color.White,
                     contentColor = fg,
-                    focusedContentColor = Color.White,
+                    focusedContentColor = Color(0xFF141519),
                 ),
                 border = ClickableSurfaceDefaults.border(border = noBorder, focusedBorder = noBorder, pressedBorder = noBorder),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
                 glow = ClickableSurfaceDefaults.glow(glow = Glow.None, focusedGlow = Glow.None),
             ) {
-                Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
                         label,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
                         color = fg,
                         maxLines = 1,
                     )

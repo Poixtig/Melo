@@ -156,35 +156,49 @@ class QQMusicDataSource @Inject constructor(
     suspend fun relatedSongs(seedId: String): Result<List<SongDto>> = Result.success(emptyList())
 
     // ── Home / Browse ─────────────────────────────────────────────────────
-    suspend fun home(hasMut: Boolean): List<Pair<String, List<AlbumDto>>> = runCatching {
-        if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.home()
-        coroutineScope {
-            val chartsDef = async {
-                CHART_IDS.mapNotNull { (id, label) ->
-                    runCatching {
-                        val chart = api.chart(id, 30)
-                        val cover = chart.cover ?: chart.songs.firstOrNull()?.albumMid?.let { QQImages.album(it) }
-                        toChartAlbum(id, chart.name.ifEmpty { label }, cover)
-                    }.getOrNull()
-                }
-            }
-            val shelvesDef = listOf("推荐歌单" to "10000000", "华语精选" to "165", "欧美热歌" to "167", "粤语经典" to "166", "日语精选" to "169", "电子 / 轻音乐" to "24", "影视原声" to "133")
-                .map { (title, catId) -> title to async { runCatching { api.recommendPlaylists(20, catId).map { toPlaylistAlbum(it) } }.getOrDefault(emptyList()) } }
-            buildList {
-                val c = chartsDef.await(); if (c.isNotEmpty()) add("热门排行榜" to c)
-                shelvesDef.forEach { (title, def) -> val list = def.await(); if (list.isNotEmpty()) add(title to list) }
-            }
-        }
-    }.getOrDefault(emptyList())
+    // Unified into browse() so BrowseScreen never renders duplicate chart/genre shelves.
+    suspend fun home(hasMut: Boolean): List<Pair<String, List<AlbumDto>>> = emptyList()
 
     @Volatile private var qqBrowseCache: Pair<Long, List<HomeSection>>? = null
+    @Volatile private var qqGuessCache: List<com.qqmusictv.data.qq.QQSong> = emptyList()
+    @Volatile private var qqDailyCache: List<com.qqmusictv.data.qq.QQSong> = emptyList()
+
+    private suspend fun fetchGuessSongs(): List<com.qqmusictv.data.qq.QQSong> {
+        val guessSongs = mutableListOf<com.qqmusictv.data.qq.QQSong>()
+        runCatching {
+            val fromGuess = api.guessLikeSongs(60)
+            if (fromGuess.isNotEmpty()) guessSongs.addAll(fromGuess)
+            if (guessSongs.size < 15) {
+                val radar = api.radarSongs(page = 1, limit = 30)
+                if (radar.isNotEmpty()) guessSongs.addAll(radar)
+            }
+        }
+        val distinct = guessSongs.distinctBy { it.mid }
+        if (distinct.isNotEmpty()) qqGuessCache = distinct
+        return distinct
+    }
+
+    private suspend fun fetchDaily30Songs(): List<com.qqmusictv.data.qq.QQSong> = coroutineScope {
+        val dailySongs = mutableListOf<com.qqmusictv.data.qq.QQSong>()
+        runCatching {
+            val t5 = async { runCatching { api.newSongRecommend(type = 5, limit = 30) }.getOrDefault(emptyList()) }
+            val t1 = async { runCatching { api.newSongRecommend(type = 1, limit = 20) }.getOrDefault(emptyList()) }
+            dailySongs.addAll(t5.await())
+            dailySongs.addAll(t1.await())
+        }
+        val distinct = dailySongs.distinctBy { it.mid }.take(30)
+        if (distinct.isNotEmpty()) qqDailyCache = distinct
+        distinct
+    }
 
     suspend fun browse(): List<HomeSection> = runCatching {
         if (com.qqmusictv.data.netease.NeteaseEngine.isNeteaseActive()) return@runCatching com.qqmusictv.data.netease.NeteaseEngine.browse()
         val now = System.currentTimeMillis()
         qqBrowseCache?.let { (ts, cached) -> if (now - ts < 180_000L && cached.isNotEmpty()) return@runCatching cached }
-        android.util.Log.d("QQBrowse", "browse() parallel start")
+        android.util.Log.d("QQBrowse", "browse() clean parallel start")
         val sections = coroutineScope {
+            val guessDef = async { fetchGuessSongs() }
+            val dailyDef = async { fetchDaily30Songs() }
             val chartsDef = async {
                 CHART_IDS.map { (id, label) ->
                     async {
@@ -197,47 +211,54 @@ class QQMusicDataSource @Inject constructor(
                 }.mapNotNull { it.await() }
             }
             val recDef = async { runCatching { api.recommendPlaylists(20).map { toPlaylistAlbum(it) } }.getOrDefault(emptyList()) }
-            val genreDefs = GENRES.take(6).map { (id, name) ->
-                name to async { runCatching { api.recommendPlaylists(20, id).map { toPlaylistAlbum(it) } }.getOrDefault(emptyList()) }
+            val chineseDef = async { runCatching { api.recommendPlaylists(16, "165").map { toPlaylistAlbum(it) } }.getOrDefault(emptyList()) }
+            val westernDef = async { runCatching { api.recommendPlaylists(16, "167").map { toPlaylistAlbum(it) } }.getOrDefault(emptyList()) }
+
+            val guess = guessDef.await()
+            val daily = dailyDef.await()
+            val rec = recDef.await()
+            val forYouCards = ArrayList<AlbumDto>()
+            if (daily.isNotEmpty()) {
+                forYouCards.add(
+                    AlbumDto(
+                        id = "pl.qq_daily30",
+                        title = "每日 30 首",
+                        artistName = "QQ 音乐每日精选 · ${daily.size} 首",
+                        artworkUrl = daily.firstOrNull { !it.albumMid.isNullOrBlank() }?.albumMid?.let { QQImages.album(it) },
+                        artworkBgColor = null,
+                        releaseDate = null,
+                        trackCount = daily.size,
+                    )
+                )
             }
-            val guessDef = async {
-                val guessSongs = mutableListOf<com.qqmusictv.data.qq.QQSong>()
-                runCatching {
-                    val fromGuess = api.guessLikeSongs(100)
-                    if (fromGuess.isNotEmpty()) guessSongs.addAll(fromGuess)
-                    if (guessSongs.size < 15) {
-                        for (page in 1..3) {
-                            val radar = api.radarSongs(page = page, limit = 30)
-                            if (radar.isEmpty()) break
-                            guessSongs.addAll(radar)
-                        }
-                    }
-                }
-                guessSongs.distinctBy { it.mid }
+            if (guess.isNotEmpty()) {
+                forYouCards.add(
+                    AlbumDto(
+                        id = "pl.qq_guess",
+                        title = "猜你喜欢",
+                        artistName = "个性推荐雷达 · ${guess.size} 首",
+                        artworkUrl = guess.firstOrNull { !it.albumMid.isNullOrBlank() }?.albumMid?.let { QQImages.album(it) },
+                        artworkBgColor = null,
+                        releaseDate = null,
+                        trackCount = guess.size,
+                    )
+                )
             }
-            val dailyDef = async {
-                val dailySongs = mutableListOf<com.qqmusictv.data.qq.QQSong>()
-                runCatching {
-                    val t5 = async { runCatching { api.newSongRecommend(type = 5, limit = 50) }.getOrDefault(emptyList()) }
-                    val t1 = async { runCatching { api.newSongRecommend(type = 1, limit = 30) }.getOrDefault(emptyList()) }
-                    val t2 = async { runCatching { api.newSongRecommend(type = 2, limit = 30) }.getOrDefault(emptyList()) }
-                    dailySongs.addAll(t5.await()); dailySongs.addAll(t1.await()); dailySongs.addAll(t2.await())
-                }
-                dailySongs.distinctBy { it.mid }
-            }
+            if (rec.isNotEmpty()) forYouCards.addAll(rec.take(3))
+
+            val seenIds = HashSet<String>()
+            forYouCards.forEach { seenIds.add(it.id) }
+
             buildList {
-                val charts = chartsDef.await()
-                if (charts.isNotEmpty()) add(HomeSection("排行榜", charts))
-                val rec = recDef.await()
-                if (rec.isNotEmpty()) add(HomeSection("推荐歌单", rec))
-                genreDefs.forEach { (name, def) ->
-                    val albums = def.await()
-                    if (albums.isNotEmpty()) add(HomeSection(name, albums))
-                }
-                val guessDistinct = guessDef.await()
-                if (guessDistinct.isNotEmpty()) add(HomeSection("猜你喜欢", videos = guessDistinct.map(::toSongDto)))
-                val dailyDistinct = dailyDef.await()
-                if (dailyDistinct.isNotEmpty()) add(HomeSection("每日30首", videos = dailyDistinct.map(::toSongDto)))
+                if (forYouCards.isNotEmpty()) add(HomeSection("为你推荐", forYouCards, style = "spotlight"))
+                val charts = chartsDef.await().filter { seenIds.add(it.id) }
+                if (charts.isNotEmpty()) add(HomeSection("热门排行榜", charts))
+                val recClean = rec.filter { seenIds.add(it.id) }
+                if (recClean.isNotEmpty()) add(HomeSection("精选歌单", recClean))
+                val zh = chineseDef.await().filter { seenIds.add(it.id) }
+                if (zh.isNotEmpty()) add(HomeSection("华语精选", zh))
+                val west = westernDef.await().filter { seenIds.add(it.id) }
+                if (west.isNotEmpty()) add(HomeSection("欧美热歌", west))
             }
         }
         if (sections.isNotEmpty()) qqBrowseCache = System.currentTimeMillis() to sections
@@ -325,6 +346,8 @@ class QQMusicDataSource @Inject constructor(
         val raw = id.removePrefix("pl.").removePrefix("p.")
         if (raw.startsWith("ncm_")) return@runCatching LibrarySongsResponse(com.qqmusictv.data.netease.NeteaseEngine.playlistDetail(raw).second)
         val songs = when {
+            raw == "qq_daily30" -> qqDailyCache.ifEmpty { fetchDaily30Songs() }
+            raw == "qq_guess" -> qqGuessCache.ifEmpty { fetchGuessSongs() }
             raw.startsWith("chart.") -> api.chart(raw.removePrefix("chart.")).songs
             else -> api.playlistDetail(raw).songs
         }

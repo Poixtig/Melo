@@ -96,6 +96,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     var focusedTopTab by remember { mutableStateOf<TopNavTab?>(null) }
     var navBarHasFocus by remember { mutableStateOf(false) }
     val libraryContentFocus = remember { FocusRequester() }
+    val devContentFocus = remember { FocusRequester() }
     fun requestTabFocus(tab: TopNavTab) {
         returnState.cancel()
         selectedTab = tab
@@ -557,9 +558,10 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                 {
                     DevMenuScreen(
                         playerVm = playerVm,
-                        onDataRefresh = { homeVm.load(); libraryVm.refresh() },
+                        onDataRefresh = { browseVm?.load(force = true); homeVm.load(); libraryVm.refresh() },
                         onReturnToTab = { requestTabFocus(TopNavTab.Dev) },
                         tabBarFocused = navBarHasFocus,
+                        contentFocusRequester = devContentFocus,
                     )
                 }
             }
@@ -836,7 +838,8 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
         val miniSong = playerState.currentSong
         val activeContentFocus = when (currentRoute) {
             Screen.Library.route -> libraryContentFocus
-            Screen.Browse.route, Screen.Search.route, Screen.DevMenu.route -> tabContentFocus
+            Screen.DevMenu.route -> devContentFocus
+            Screen.Browse.route, Screen.Search.route -> tabContentFocus
             else -> contentFocus
         }
         Box(
