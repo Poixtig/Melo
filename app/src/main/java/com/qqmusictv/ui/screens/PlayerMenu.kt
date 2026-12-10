@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -80,19 +81,27 @@ internal fun SongDestinationsPopup(
         }
         NpMenuItem(
             tr(R.string.msg_132),
-            modifier = if (hasArtist) Modifier.focusRequester(firstFocus) else Modifier,
+            modifier = (if (hasArtist) Modifier.focusRequester(firstFocus) else Modifier).focusProperties {
+                up = FocusRequester.Cancel; left = FocusRequester.Cancel; right = FocusRequester.Cancel
+            },
             icon = Glyph.ARTIST,
             enabled = hasArtist,
         ) { ids.first?.let(onArtistClick) }
         NpMenuItem(
             tr(R.string.msg_133),
-            modifier = if (!hasArtist && hasAlbum) Modifier.focusRequester(firstFocus) else Modifier,
+            modifier = (if (!hasArtist && hasAlbum) Modifier.focusRequester(firstFocus) else Modifier).focusProperties {
+                if (!hasArtist) up = FocusRequester.Cancel
+                left = FocusRequester.Cancel; right = FocusRequester.Cancel
+            },
             icon = Glyph.ALBUM,
             enabled = hasAlbum,
         ) { ids.second?.let(onAlbumClick) }
         NpMenuItem(
             if (english) "Close" else "关闭",
-            modifier = if (!hasArtist && !hasAlbum) Modifier.focusRequester(firstFocus) else Modifier,
+            modifier = (if (!hasArtist && !hasAlbum) Modifier.focusRequester(firstFocus) else Modifier).focusProperties {
+                if (!hasArtist && !hasAlbum) up = FocusRequester.Cancel
+                down = FocusRequester.Cancel; left = FocusRequester.Cancel; right = FocusRequester.Cancel
+            },
         ) { onDismiss() }
     }
 }

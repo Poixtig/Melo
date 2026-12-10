@@ -88,9 +88,25 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
 
     // Match Listen Now: full-width rail viewports. Headings and first items use the shared page inset, the content lists
     // carry their own horizontal contentPadding so rows bleed to the screen edge.
-    Column(modifier = modifier.fillMaxSize().padding(top = 100.dp)) {
-        Text(tr(R.string.msg_090), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = com.qqmusictv.ui.theme.AppPalette.primary,
-            modifier = Modifier.align(Alignment.CenterHorizontally))
+    val activeSource by com.qqmusictv.data.netease.NeteaseEngine.activeSourceFlow.collectAsState()
+    Column(modifier = modifier.fillMaxSize().padding(top = 96.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = pageHorizontalInset)
+                .returnToTabOnUp(onReturnToTab),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(tr(R.string.msg_090), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = com.qqmusictv.ui.theme.AppPalette.primary)
+            com.qqmusictv.ui.components.SourceSwitcherPill(
+                activeSource = activeSource,
+                onSelect = { mode ->
+                    com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(mode)
+                    if (state.query.isNotBlank()) vm.commitSearch()
+                }
+            )
+        }
         Spacer(Modifier.height(10.dp))
 
         if (editing) {
@@ -184,27 +200,23 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
             }
         }
 
-        FadeThrough(menuSong, contentKey = { it?.id }) { ms ->
-            if (ms != null) {
-                val firstFocus = remember { FocusRequester() }
-                LaunchedEffect(ms) {
-                    if(menuFromRemote) withFrameNanos {} else kotlinx.coroutines.delay(800)
-                    clickBlocked = false
-                }
-                com.qqmusictv.ui.components.MotionDialog(onDismissRequest = { menuSong = null }) {
-                    Column(
-                        Modifier.menuInitialFocus(firstFocus).width(320.dp).clip(RoundedCornerShape(14.dp))
-                            .background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225))).padding(vertical = 4.dp),
-                    ) {
-                        Text(ms.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontWeight = FontWeight.Medium,
-                            maxLines = 1, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-                        SearchContextItem("▶", tr(R.string.msg_128), { if (!clickBlocked) { playerVm.playNext(ms); menuSong = null } }, Modifier.focusRequester(firstFocus))
-                        SearchContextItem("+", tr(R.string.msg_129), { if (!clickBlocked) { playerVm.addToQueue(ms); menuSong = null } })
-                        if (ms.artistId != null) SearchContextItem("♪", tr(R.string.msg_132), { if (!clickBlocked) { onArtistClick(ms.artistId); menuSong = null } })
-                        if (ms.albumId != null) SearchContextItem("◉", tr(R.string.msg_133), { if (!clickBlocked) { onAlbumClick(ms.albumId); menuSong = null } })
-                    }
-                }
+        menuSong?.let { ms ->
+            LaunchedEffect(ms.id) {
+                if (menuFromRemote) withFrameNanos {} else kotlinx.coroutines.delay(350)
+                clickBlocked = false
             }
+            val actions = buildList {
+                add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.PLAY_NEXT, tr(R.string.msg_128)) { if (!clickBlocked) { playerVm.playNext(ms); menuSong = null } })
+                add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.QUEUE_ADD, tr(R.string.msg_129)) { if (!clickBlocked) { playerVm.addToQueue(ms); menuSong = null } })
+                if (ms.artistId != null) add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.ARTIST, tr(R.string.msg_132), dividerBefore = true) { if (!clickBlocked) { onArtistClick(ms.artistId); menuSong = null } })
+                if (ms.albumId != null) add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.ALBUM, tr(R.string.msg_133)) { if (!clickBlocked) { onAlbumClick(ms.albumId); menuSong = null } })
+            }
+            com.qqmusictv.ui.components.TvAnchoredMenuDialog(
+                title = ms.title,
+                subtitle = ms.artistName,
+                actions = actions,
+                onDismiss = { menuSong = null },
+            )
         }
         Spacer(Modifier.height(16.dp))
 

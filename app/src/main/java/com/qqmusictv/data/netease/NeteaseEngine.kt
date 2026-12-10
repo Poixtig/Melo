@@ -70,9 +70,13 @@ object NeteaseEngine {
     @Volatile
     private var prefsRef: SharedPreferences? = null
 
+    private val _activeSourceFlow = kotlinx.coroutines.flow.MutableStateFlow(MeloSourceMode.QQ)
+    val activeSourceFlow: kotlinx.coroutines.flow.StateFlow<MeloSourceMode> = _activeSourceFlow
+
     fun init(context: Context) {
         if (prefsRef == null) {
             prefsRef = context.applicationContext.appPrefs()
+            _activeSourceFlow.value = activeSource()
         }
     }
 
@@ -80,7 +84,10 @@ object NeteaseEngine {
 
     fun activeSource(): MeloSourceMode = MeloSourceMode.fromId(prefs()?.getString("melo_source_mode", "qq"))
     fun isNeteaseActive(): Boolean = activeSource() == MeloSourceMode.NETEASE
-    fun setActiveSource(mode: MeloSourceMode) { prefs()?.edit { putString("melo_source_mode", mode.id) } }
+    fun setActiveSource(mode: MeloSourceMode) {
+        prefs()?.edit { putString("melo_source_mode", mode.id) }
+        _activeSourceFlow.value = mode
+    }
 
     fun audioQuality(): MeloAudioQuality = MeloAudioQuality.fromId(prefs()?.getString("melo_audio_quality", "lossless"))
     fun setAudioQuality(q: MeloAudioQuality) { prefs()?.edit { putString("melo_audio_quality", q.id) } }

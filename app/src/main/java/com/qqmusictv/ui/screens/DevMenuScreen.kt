@@ -69,7 +69,8 @@ fun DevMenuScreen(
     var confirmLogout by remember { mutableStateOf(false) }
     var showDebugLogsQr by remember { mutableStateOf(false) }
     var showNeteaseQr by remember { mutableStateOf(false) }
-    var activeSource by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.activeSource()) }
+    val activeSource by com.qqmusictv.data.netease.NeteaseEngine.activeSourceFlow.collectAsState()
+    var showQQNativeQr by remember { mutableStateOf(false) }
     var ncmLoggedIn by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.isLoggedIn()) }
     var ncmNick by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.storedNickname()) }
     var audioQuality by remember { mutableStateOf(com.qqmusictv.data.netease.NeteaseEngine.audioQuality()) }
@@ -126,20 +127,20 @@ fun DevMenuScreen(
                 Box(Modifier.returnToTabOnUp(onReturnToTab)) {
                     SettingsSection(tx("音乐源与账号", "Music source & accounts")) {
                         Stepper(
-                            tx("当前音乐源", "Active music source"),
+                            tx("启动默认浏览音源", "Default browse source"),
                             tx(activeSource.labelZh, activeSource.labelEn),
-                            tx("在 QQ 音乐与网易云音乐之间自由切换，切换后自动刷新歌单与推荐", "Switch between QQ Music and NetEase Cloud Music"),
+                            tx("资料库与播放已自动双源互通；此处仅设浏览与搜索默认音源（也可在页面顶部直接切换）", "Library & playback are dual-source; sets default Browse/Search source"),
                             onDec = {
                                 val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
-                                activeSource = next; com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
+                                com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
                             },
                             onInc = {
                                 val next = if (activeSource == com.qqmusictv.data.netease.MeloSourceMode.QQ) com.qqmusictv.data.netease.MeloSourceMode.NETEASE else com.qqmusictv.data.netease.MeloSourceMode.QQ
-                                activeSource = next; com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
+                                com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(next); onDataRefresh()
                             }
                         )
                         SettingDivider()
-                        ActionSettingRow(tx("QQ 音乐账号", "QQ Music account"), if (qqLoggedIn) tr(R.string.msg_368) else tr(R.string.msg_361), trailing = if (qqLoggedIn) tr(R.string.msg_366) else tr(R.string.msg_367)) { showQQWebLogin = true }
+                        ActionSettingRow(tx("QQ 音乐账号", "QQ Music account"), if (qqLoggedIn) tr(R.string.msg_368) else tr(R.string.msg_361), trailing = if (qqLoggedIn) tr(R.string.msg_366) else tr(R.string.msg_367)) { showQQNativeQr = true }
                         if (qqLoggedIn) {
                             SettingDivider()
                             ActionSettingRow(tx("退出 QQ 音乐登录", "Sign out QQ Music"), tx("清除本机保存的 QQ 音乐登录状态", "Remove the QQ Music sign-in saved on this TV"), danger = true) { confirmLogout = true }
@@ -330,15 +331,33 @@ fun DevMenuScreen(
         }
     }
 
-    if (showQQWebLogin) QQWebLoginDialog(onClose = { showQQWebLogin = false })
+    if (showQQNativeQr) com.qqmusictv.ui.components.QQNativeQrLoginDialog(
+        lanUrl = state.webServerUrl,
+        onSuccess = {
+            showQQNativeQr = false
+            qqLoggedIn = qqCookies.hasLogin()
+            (ctx.applicationContext as? com.qqmusictv.QQMusicTvApp)?.webServer?.clearStreamCache()
+            if (qqLoggedIn) onDataRefresh()
+        },
+        onSwitchToWeChat = {
+            showQQNativeQr = false
+            showQQWebLogin = true
+        },
+        onDismiss = { showQQNativeQr = false },
+    )
+    if (showQQWebLogin) QQWebLoginDialog(onClose = {
+        showQQWebLogin = false
+        qqLoggedIn = qqCookies.hasLogin()
+        (ctx.applicationContext as? com.qqmusictv.QQMusicTvApp)?.webServer?.clearStreamCache()
+        if (qqLoggedIn) onDataRefresh()
+    })
 
     if (showNeteaseQr) com.qqmusictv.ui.components.NeteaseQrLoginDialog(
         lanUrl = state.webServerUrl,
         onSuccess = { acc ->
             showNeteaseQr = false; ncmLoggedIn = acc.loggedIn; ncmNick = acc.nickname
             if (activeSource != com.qqmusictv.data.netease.MeloSourceMode.NETEASE) {
-                activeSource = com.qqmusictv.data.netease.MeloSourceMode.NETEASE
-                com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(activeSource)
+                com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(com.qqmusictv.data.netease.MeloSourceMode.NETEASE)
             }
             onDataRefresh()
         },
@@ -363,6 +382,8 @@ fun DevMenuScreen(
                 confirmLogout = false
                 playerVm.stopPlayback()
                 qqCookies.clear()
+                com.qqmusictv.data.qq.QQQrLoginClient.clearWebViewSession(ctx)
+                (ctx.applicationContext as? com.qqmusictv.QQMusicTvApp)?.webServer?.clearStreamCache()
                 qqLoggedIn = false
                 vm.logout()
                 onDataRefresh()

@@ -294,17 +294,36 @@ fun BrowseScreen(
             )
         }
 
+        val activeSource by com.qqmusictv.data.netease.NeteaseEngine.activeSourceFlow.collectAsState()
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 100.dp, bottom = 128.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
+            contentPadding = PaddingValues(top = 96.dp, bottom = 128.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            item(key = "browse_source_switcher") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = pageHorizontalInset)
+                        .returnToTabOnUp(onReturnToTab),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    com.qqmusictv.ui.components.SourceSwitcherPill(
+                        activeSource = activeSource,
+                        onSelect = { mode ->
+                            com.qqmusictv.data.netease.NeteaseEngine.setActiveSource(mode)
+                            vm.load(force = true)
+                            homeVm.load()
+                        }
+                    )
+                }
+            }
             // 1. 个性化推荐（猜你喜欢、每日30首）最前
             itemsIndexed(personalizedShelves, key = { _, item -> "personal:${item.title}" }) { index, shelf ->
                 val boundary = boundaryFor(index)
-                val isTop = boundary.prevLastReq == null
-                Box(Modifier.returnToTabOnUp(if (isTop) onReturnToTab else null)) {
+                Box {
                     BrowseVideoRow(com.qqmusictv.i18n.AppLanguage.heading(shelf.title), shelf.videos, playerVm, boundary)
                 }
             }

@@ -717,6 +717,25 @@ class PlayerViewModel @Inject constructor(
             if (gone) {
                 val cur = _state.value.queue.getOrNull(_state.value.queueIndex)
                 if (cur != null) unavailableSongIds.add(cur.id)
+                val isQQTrack = cur != null && !cur.id.startsWith("ncm_")
+                if (isQQTrack) {
+                    val qqLoggedIn = runCatching {
+                        com.qqmusictv.data.qq.QQCookieStore(context).hasLogin()
+                    }.getOrDefault(false)
+                    webServer.addLog("ERR", "QQ unavailable (404) song=$song loggedIn=$qqLoggedIn")
+                    val hint = if (!qqLoggedIn) {
+                        "QQ 音乐未登录，请前往设置扫码登录"
+                    } else {
+                        "《$song》无法播放（QQ 登录可能已过期或受 VIP 限制，请前往设置重新扫码）"
+                    }
+                    toast(hint)
+                    if (!qqLoggedIn || unavailableSongIds.size >= 3) {
+                        _state.update { it.copy(isPlaying = false) }
+                        return
+                    }
+                    advanceQueue()
+                    return
+                }
                 webServer.addLog("ERR", "unavailable (404) song=$song — skipping, won't retry")
                 toast(tr(R.string.msg_019, song))
                 advanceQueue()

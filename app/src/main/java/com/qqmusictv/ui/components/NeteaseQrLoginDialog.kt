@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -194,7 +195,9 @@ fun NeteaseQrLoginDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(
                         onClick = { reloadNonce++ },
-                        modifier = Modifier.focusRequester(refreshFocus),
+                        modifier = Modifier.focusRequester(refreshFocus).focusProperties {
+                            up = FocusRequester.Cancel; down = FocusRequester.Cancel; left = FocusRequester.Cancel
+                        },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = Color(0x38FFFFFF),
@@ -208,6 +211,9 @@ fun NeteaseQrLoginDialog(
                     }
                     Surface(
                         onClick = onDismiss,
+                        modifier = Modifier.focusProperties {
+                            up = FocusRequester.Cancel; down = FocusRequester.Cancel; right = FocusRequester.Cancel
+                        },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = Color(0x28FFFFFF),

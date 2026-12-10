@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -47,11 +48,16 @@ fun AddToDialog(playerVm: PlayerViewModel, song: Song, onDismiss: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))))
             Spacer(Modifier.height(4.dp))
+            val pls = playlists
             // Library always first.
             AddRow(Glyph.PLUS, tr(R.string.msg_089), { playerVm.addToLibrary(song); onDismiss() },
-                Modifier.focusRequester(firstFocus))
+                Modifier.focusRequester(firstFocus).focusProperties {
+                    up = FocusRequester.Cancel
+                    left = FocusRequester.Cancel
+                    right = FocusRequester.Cancel
+                    if (pls.isNullOrEmpty()) down = FocusRequester.Cancel
+                })
             Box(Modifier.fillMaxWidth().height(1.dp).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))).padding(vertical = 2.dp))
-            val pls = playlists
             when {
                 pls == null -> Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) {
                     androidx.compose.material3.CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
@@ -59,8 +65,18 @@ fun AddToDialog(playerVm: PlayerViewModel, song: Song, onDismiss: () -> Unit) {
                 pls.isEmpty() -> Text(tr(R.string.msg_136), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp))
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    items(pls) { pl ->
-                        AddRow(Glyph.QUEUE, pl.name, { playerVm.addToPlaylist(pl.id, pl.name, song); onDismiss() })
+                    items(pls.size) { idx ->
+                        val pl = pls[idx]
+                        AddRow(
+                            Glyph.QUEUE,
+                            pl.name,
+                            { playerVm.addToPlaylist(pl.id, pl.name, song); onDismiss() },
+                            Modifier.focusProperties {
+                                left = FocusRequester.Cancel
+                                right = FocusRequester.Cancel
+                                if (idx == pls.lastIndex) down = FocusRequester.Cancel
+                            }
+                        )
                     }
                 }
             }

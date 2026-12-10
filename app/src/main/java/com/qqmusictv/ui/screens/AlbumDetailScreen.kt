@@ -156,60 +156,38 @@ fun AlbumDetailScreen(
             }
         } // Row
 
-        // Fullscreen context menu overlay
-        FadeThrough(menuSong, contentKey = { it?.id }) { retained ->
-                retained?.let { s ->
-            androidx.activity.compose.BackHandler(enabled = menuSong != null) { menuSong = null }
-            com.qqmusictv.ui.navigation.ReturnFocusLayer {
-                LaunchedEffect(s.id) {
-                    if (s.artistId == null || s.albumId == null) {
-                        val (aId, alId) = playerVm.lookupSongIds(s.id)
-                        if (aId != null || alId != null)
-                            menuSong = s.copy(artistId = aId ?: s.artistId, albumId = alId ?: s.albumId)
-                    }
-                }
-                val dismissMenu = { menuSong = null }
-                Box(
-                    Modifier.fillMaxSize()
-                        .background(Color(0x88000000))
-                        .onKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown &&
-                                (event.key == Key.Back || event.key == Key.Escape)) {
-                                dismissMenu(); true
-                            } else false
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val firstFocus = remember { FocusRequester() }
-                    var clickBlocked by remember(s.id) { mutableStateOf(!menuFromRemote) }
-                    LaunchedEffect(s.id) {
-                        if(menuFromRemote) withFrameNanos {} else kotlinx.coroutines.delay(800)
-                        clickBlocked = false
-                    }
-                    Column(
-                        Modifier.menuInitialFocus(firstFocus).width(320.dp).heightIn(max = 340.dp).clip(RoundedCornerShape(14.dp))
-                            .background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225)))
-                            .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                            .padding(vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp),
-                    ) {
-                        Text(s.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontWeight = FontWeight.Medium, maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-                        HorizontalDivider(color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)), thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 8.dp))
-                        AlbumContextItem(Glyph.PLAY_NEXT, tr(R.string.msg_128),    { if (!clickBlocked) { playerVm.playNext(s);    dismissMenu() } }, Modifier.focusRequester(firstFocus))
-                        AlbumContextItem(Glyph.QUEUE_ADD, tr(R.string.msg_129), { if (!clickBlocked) { playerVm.addToQueue(s); dismissMenu() } })
-                        AlbumContextItem(Glyph.ADD_TO, tr(R.string.msg_148), { if (!clickBlocked) { addToSong = s; dismissMenu() } })
-                        AlbumContextItem(Glyph.RADIO, tr(R.string.msg_147), { if (!clickBlocked) { playerVm.createSongStation(s); dismissMenu() } })
-                        val goArtist = s.artistId ?: album.artistId ?: state.tracks.firstOrNull()?.artistId
-                        val goAlbum  = s.albumId ?: album.id
-                        HorizontalDivider(color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)), thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 8.dp))
-                        if (goArtist != null) AlbumContextItem(Glyph.ARTIST, tr(R.string.msg_132), onClick = { if (!clickBlocked) { onArtistClick(goArtist); dismissMenu() } })
-                        if (goAlbum  != null) AlbumContextItem(Glyph.ALBUM, tr(R.string.msg_133),  onClick = { if (!clickBlocked) { onAlbumClick(goAlbum);   dismissMenu() } })
-                    }
+        // Real-Window focus-fenced context menu anchored beside the song row
+        menuSong?.let { s ->
+            LaunchedEffect(s.id) {
+                if (s.artistId == null || s.albumId == null) {
+                    val (aId, alId) = playerVm.lookupSongIds(s)
+                    if (aId != null || alId != null)
+                        menuSong = s.copy(artistId = aId ?: s.artistId, albumId = alId ?: s.albumId)
                 }
             }
+            val dismissMenu = { menuSong = null }
+            var clickBlocked by remember(s.id) { mutableStateOf(!menuFromRemote) }
+            LaunchedEffect(s.id) {
+                if (menuFromRemote) withFrameNanos {} else kotlinx.coroutines.delay(350)
+                clickBlocked = false
+            }
+            val goArtist = s.artistId ?: album.artistId ?: state.tracks.firstOrNull()?.artistId
+            val goAlbum  = s.albumId ?: album.id
+            val actions = buildList {
+                add(com.qqmusictv.ui.components.TvMenuAction(Glyph.PLAY_NEXT, tr(R.string.msg_128)) { if (!clickBlocked) { playerVm.playNext(s); dismissMenu() } })
+                add(com.qqmusictv.ui.components.TvMenuAction(Glyph.QUEUE_ADD, tr(R.string.msg_129)) { if (!clickBlocked) { playerVm.addToQueue(s); dismissMenu() } })
+                add(com.qqmusictv.ui.components.TvMenuAction(Glyph.ADD_TO, tr(R.string.msg_148)) { if (!clickBlocked) { addToSong = s; dismissMenu() } })
+                add(com.qqmusictv.ui.components.TvMenuAction(Glyph.RADIO, tr(R.string.msg_147)) { if (!clickBlocked) { playerVm.createSongStation(s); dismissMenu() } })
+                if (goArtist != null) add(com.qqmusictv.ui.components.TvMenuAction(Glyph.ARTIST, tr(R.string.msg_132), dividerBefore = true) { if (!clickBlocked) { onArtistClick(goArtist); dismissMenu() } })
+                if (goAlbum  != null) add(com.qqmusictv.ui.components.TvMenuAction(Glyph.ALBUM, tr(R.string.msg_133), dividerBefore = goArtist == null) { if (!clickBlocked) { onAlbumClick(goAlbum); dismissMenu() } })
+            }
+            com.qqmusictv.ui.components.TvAnchoredMenuDialog(
+                title = s.title,
+                subtitle = s.artistName,
+                actions = actions,
+                onDismiss = dismissMenu,
+            )
         }
-    }
 
         FadeThrough(addToSong, contentKey = { it?.id }) { retained ->
                 retained?.let { s ->

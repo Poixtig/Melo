@@ -414,7 +414,6 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     }
     val returnFromPlayer: () -> Unit = {
         val prevRoute = navController.previousBackStackEntry?.destination?.route
-        focusManager.clearFocus(force = true)
         returnState.back()
         if (prevRoute == Screen.Library.route) {
             returnState.returnToTab = TopNavTab.Library
@@ -428,7 +427,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     }
     LaunchedEffect(returnState.returnToTab) {
         val target = returnState.returnToTab ?: return@LaunchedEffect
-        kotlinx.coroutines.delay(60)
+        androidx.compose.runtime.withFrameNanos { }
         requestTabFocus(target)
         returnState.returnToTab = null
     }

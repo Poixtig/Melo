@@ -164,10 +164,18 @@ fun QQWebLoginPanel(
     val holder = remember { WebViewHolder() }
     val wechatFocus = remember { FocusRequester() }
     var timedOut by remember { mutableStateOf(false) }
-    var activeTab by remember { mutableStateOf(QrTab.QQ) }
+    var activeTab by remember { mutableStateOf(QrTab.WECHAT) }
     var webLoadError by remember { mutableStateOf<String?>(null) }
     // 当前 WebView 正在加载的 URL —— 用来从 CookieManager 读 cookie 时查正确 domain
     var currentLoadingUrl by remember { mutableStateOf(LOGIN_URL) }
+
+    // Wipe stale WebView cookies before loading when signed out so logout never causes instant fake re-login.
+    val sessionPrepared = remember {
+        if (!cookieStore.hasLogin()) {
+            com.qqmusictv.data.qq.QQQrLoginClient.clearWebViewSession(context)
+        }
+        true
+    }
 
     // Focus starts on the WeChat tab: one OK press reaches the usual sign-in method.
     if (initialFocus) {
@@ -179,7 +187,8 @@ fun QQWebLoginPanel(
 
     // QQ 扫码登录后，cookie 可能写在多个子域（y.qq.com / ssl.ptlogin2.qq.com / newlogin.qq.com）
     // 我们轮询所有候选域，只要任何一个有 qqmusic_key / qm_keyst / uin 就算登录成功。
-    LaunchedEffect(Unit) {
+    LaunchedEffect(sessionPrepared) {
+        delay(1_200)
         val timeoutMs = 5 * 60 * 1000L
         val cookieManager = CookieManager.getInstance()
         var waited = 0L

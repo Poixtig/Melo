@@ -668,19 +668,17 @@ private fun SongList(
         }
     }
     var pickerSong by remember { mutableStateOf<Song?>(null) }
-    FadeThrough(menuSong, contentKey = { it?.id }) { retained ->
-            retained?.let { s ->
-            SongContextMenu(
-                song = s,
-                onDismiss = { menuSong = null },
-                onPlayNext = { playerVm.playNext(s); menuSong = null },
-                onAddToQueue = { playerVm.addToQueue(s); menuSong = null },
-                onAddToLibrary = { playerVm.addToLibrary(s); menuSong = null },
-                onAddToPlaylist = { pickerSong = s; menuSong = null },
-                onGoToArtist = s.artistId?.let { id -> { onArtistClick(id); menuSong = null } },
-                onGoToAlbum  = s.albumId?.let  { id -> { onAlbumClick(id);  menuSong = null } },
-            )
-        }
+    menuSong?.let { s ->
+        SongContextMenu(
+            song = s,
+            onDismiss = { menuSong = null },
+            onPlayNext = { playerVm.playNext(s); menuSong = null },
+            onAddToQueue = { playerVm.addToQueue(s); menuSong = null },
+            onAddToLibrary = { playerVm.addToLibrary(s); menuSong = null },
+            onAddToPlaylist = { pickerSong = s; menuSong = null },
+            onGoToArtist = s.artistId?.let { id -> { onArtistClick(id); menuSong = null } },
+            onGoToAlbum  = s.albumId?.let  { id -> { onAlbumClick(id);  menuSong = null } },
+        )
     }
     FadeThrough(pickerSong, contentKey = { it?.id }) { retained ->
             retained?.let { s ->
@@ -701,43 +699,20 @@ internal fun SongContextMenu(
     onGoToArtist: (() -> Unit)? = null,
     onGoToAlbum:  (() -> Unit)? = null,
 ) {
-    com.qqmusictv.ui.components.MotionDialog(onDismissRequest = onDismiss) {
-        val firstFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-        var awaitingOpeningRelease by remember { mutableStateOf(true) }
-        Column(
-            Modifier.menuInitialFocus(firstFocus).onPreviewKeyEvent { event ->
-                if (awaitingOpeningRelease && event.key in setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)) {
-                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                        awaitingOpeningRelease = false
-                        false
-                    } else {
-                        if (event.type == KeyEventType.KeyUp) awaitingOpeningRelease = false
-                        true
-                    }
-                } else false
-            }.width(320.dp).clip(RoundedCornerShape(16.dp)).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225))).padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            // Header with artwork + song info
-            Row(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)))) {
-                    if (song.artworkUrl != null) AsyncImage(model = song.artworkUrl(88), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                }
-                Column {
-                    Text(song.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(song.artistName, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D))))
-            Spacer(Modifier.height(2.dp))
-            ContextMenuItem(tr(R.string.msg_128), onPlayNext, Modifier.focusRequester(firstFocus))
-            ContextMenuItem(tr(R.string.msg_129), onAddToQueue)
-            if (onAddToLibrary  != null) ContextMenuItem(tr(R.string.msg_130),  onAddToLibrary)
-            if (onAddToPlaylist != null) ContextMenuItem(tr(R.string.msg_131), onAddToPlaylist)
-            if (onGoToArtist != null) ContextMenuItem(tr(R.string.msg_132), onGoToArtist)
-            if (onGoToAlbum  != null) ContextMenuItem(tr(R.string.msg_133),  onGoToAlbum)
-        }
+    val actions = buildList {
+        add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.PLAY_NEXT, tr(R.string.msg_128), onClick = onPlayNext))
+        add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.QUEUE_ADD, tr(R.string.msg_129), onClick = onAddToQueue))
+        if (onAddToLibrary != null) add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.PLUS, tr(R.string.msg_130), onClick = onAddToLibrary))
+        if (onAddToPlaylist != null) add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.ADD_TO, tr(R.string.msg_131), onClick = onAddToPlaylist))
+        if (onGoToArtist != null) add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.ARTIST, tr(R.string.msg_132), dividerBefore = true, onClick = onGoToArtist))
+        if (onGoToAlbum != null) add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.ALBUM, tr(R.string.msg_133), dividerBefore = onGoToArtist == null, onClick = onGoToAlbum))
     }
+    com.qqmusictv.ui.components.TvAnchoredMenuDialog(
+        title = song.title,
+        subtitle = song.artistName,
+        actions = actions,
+        onDismiss = onDismiss,
+    )
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -55,13 +56,17 @@ internal fun ConfirmationDialog(
                 ConfirmationButton(
                     label = tr(R.string.msg_298),
                     isDanger = false,
-                    modifier = Modifier.weight(1f).then(if (!focusConfirm) Modifier.focusRequester(initialFocus) else Modifier),
+                    modifier = Modifier.weight(1f)
+                        .then(if (!focusConfirm) Modifier.focusRequester(initialFocus) else Modifier)
+                        .focusProperties { up = FocusRequester.Cancel; down = FocusRequester.Cancel; left = FocusRequester.Cancel },
                     onClick = onDismiss,
                 )
                 ConfirmationButton(
                     label = confirmLabel,
                     isDanger = isDanger,
-                    modifier = Modifier.weight(1f).then(if (focusConfirm) Modifier.focusRequester(initialFocus) else Modifier),
+                    modifier = Modifier.weight(1f)
+                        .then(if (focusConfirm) Modifier.focusRequester(initialFocus) else Modifier)
+                        .focusProperties { up = FocusRequester.Cancel; down = FocusRequester.Cancel; right = FocusRequester.Cancel },
                     onClick = onConfirm,
                 )
             }
