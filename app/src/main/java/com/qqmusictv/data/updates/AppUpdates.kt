@@ -8,10 +8,12 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.qqmusictv.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.CacheControl
 import okhttp3.OkHttpClient
@@ -21,6 +23,7 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class UpdateInfo(
     val version: String,
@@ -36,44 +39,82 @@ class AppUpdates(
     private val context: Context,
     private val manifestUrl: String = "https://raw.githubusercontent.com/Poixtig/Melo/main/latest.json"
 ) {
-    private val probeClient = OkHttpClient.Builder()
+    private val manifestClient = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    private val probeClient = OkHttpClient.Builder()
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
     private val downloadClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.MINUTES)
         .followRedirects(true)
         .build()
 
-    private val mirrors = listOf(
-        "https://gh-proxy.org/$manifestUrl",
-        "https://gh-proxy.com/$manifestUrl",
-        manifestUrl
-    )
+    @Volatile
+    private var lastFastPrefix: String? = null
+
+    private fun buildManifestMirrors(): List<Pair<String, String?>> {
+        val list = mutableListOf<Pair<String, String?>>()
+        for (prefix in CHINA_PROXY_PREFIXES) {
+            list.add("$prefix$manifestUrl" to prefix)
+        }
+        list.add("https://cdn.jsdelivr.net/gh/Poixtig/Melo@main/latest.json" to null)
+        list.add("https://fastly.jsdelivr.net/gh/Poixtig/Melo@main/latest.json" to null)
+        list.add(manifestUrl to "")
+        return list
+    }
 
     suspend fun check(): UpdateInfo = withContext(Dispatchers.IO) {
-        val candidates = coroutineScope {
-            mirrors.map { url ->
-                async {
-                    runCatching {
+        coroutineScope {
+            val candidates = buildManifestMirrors()
+            val wonOnce = AtomicBoolean(false)
+            val ch = Channel<Result<UpdateInfo>>(candidates.size)
+            val bust = System.currentTimeMillis() / 60000
+
+            for ((url, prefix) in candidates) {
+                launch(Dispatchers.IO) {
+                    val res = runCatching {
                         val req = Request.Builder()
-                            .url("$url?t=${System.currentTimeMillis() / 60000}")
+                            .url("$url?t=$bust")
                             .cacheControl(CacheControl.FORCE_NETWORK)
                             .build()
-                        probeClient.newCall(req).execute().use { resp ->
-                            if (!resp.isSuccessful) return@use null
-                            val raw = resp.body?.string().orEmpty()
-                            if (!raw.trim().startsWith("{")) return@use null
-                            parse(raw)
+                        manifestClient.newCall(req).execute().use { resp ->
+                            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+                            val raw = resp.body?.string().orEmpty().trim()
+                            if (!raw.startsWith("{")) throw IOException("Non-JSON response")
+                            val parsed = parse(raw)
+                            if (wonOnce.compareAndSet(false, true) && !prefix.isNullOrEmpty()) {
+                                lastFastPrefix = prefix
+                            }
+                            parsed
                         }
-                    }.getOrNull()
+                    }
+                    ch.trySend(res)
                 }
-            }.awaitAll()
+            }
+
+            var lastErr: Throwable = IOException("All update mirrors failed")
+            repeat(candidates.size) {
+                val r = ch.receive()
+                if (r.isSuccess) {
+                    coroutineContext.cancelChildren()
+                    return@coroutineScope r.getOrThrow()
+                } else {
+                    lastErr = r.exceptionOrNull() ?: lastErr
+                }
+            }
+            throw (lastErr as? IOException ?: IOException(lastErr.message ?: "All update mirrors failed", lastErr))
         }
-        candidates.firstOrNull { it != null } ?: throw IOException("All update mirrors failed")
     }
 
     internal fun parse(raw: String): UpdateInfo {
@@ -96,26 +137,79 @@ class AppUpdates(
         )
     }
 
+    private suspend fun probeFastestApkUrl(canonicalUrl: String): String? = coroutineScope {
+        val candidates = CHINA_PROXY_PREFIXES.map { "$it$canonicalUrl" } + canonicalUrl
+        val ch = Channel<String?>(candidates.size)
+        for (u in candidates) {
+            launch(Dispatchers.IO) {
+                val ok = runCatching {
+                    val req = Request.Builder()
+                        .url(u)
+                        .header("Range", "bytes=0-0")
+                        .cacheControl(CacheControl.FORCE_NETWORK)
+                        .build()
+                    probeClient.newCall(req).execute().use { resp ->
+                        if (resp.code != 200 && resp.code != 206) return@use false
+                        val ct = resp.header("Content-Type").orEmpty()
+                        if (ct.contains("text/html", true) || ct.contains("text/plain", true)) return@use false
+                        val totalFromRange = resp.header("Content-Range")
+                            ?.substringAfterLast("/")?.toLongOrNull() ?: -1L
+                        val len = resp.body?.contentLength() ?: -1L
+                        totalFromRange > 500_000L || (resp.code == 206 && len == 1L) || len > 500_000L
+                    }
+                }.getOrDefault(false)
+                ch.trySend(if (ok) u else null)
+            }
+        }
+        repeat(candidates.size) {
+            val winner = ch.receive()
+            if (winner != null) {
+                coroutineContext.cancelChildren()
+                return@coroutineScope winner
+            }
+        }
+        null
+    }
+
     suspend fun download(info: UpdateInfo, onProgress: (Int) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val part = File(dir, "download.part")
         val dest = File(dir, "update.apk")
         part.delete(); dest.delete()
-        val urls = listOf("https://gh-proxy.org/${info.url}", "https://gh-proxy.com/${info.url}", info.url)
+
+        val fastestUrl = probeFastestApkUrl(info.url)
+        val urls = LinkedHashSet<String>().apply {
+            fastestUrl?.let { add(it) }
+            lastFastPrefix?.takeIf { it.isNotEmpty() }?.let { add("$it${info.url}") }
+            CHINA_PROXY_PREFIXES.forEach { add("$it${info.url}") }
+            add(info.url)
+        }.toList()
+
         var lastErr: Exception = IOException("Download failed")
         for (u in urls) {
             try {
-                downloadClient.newCall(Request.Builder().url(u).build()).execute().use { response ->
+                downloadClient.newCall(Request.Builder().url(u).cacheControl(CacheControl.FORCE_NETWORK).build()).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                    val ct = response.header("Content-Type").orEmpty()
+                    if (ct.contains("text/html", true) || ct.contains("text/plain", true)) {
+                        throw IOException("Mirror returned non-APK content: $ct")
+                    }
                     val body = response.body ?: throw IOException("Empty download")
                     val totalLen = body.contentLength().takeIf { it > 0 } ?: info.size.takeIf { it > 0 } ?: 1L
                     var downloaded = 0L
+                    var headerChecked = false
                     body.byteStream().use { input ->
                         part.outputStream().use { output ->
                             val buf = ByteArray(32768)
                             while (true) {
                                 val n = input.read(buf)
                                 if (n < 0) break
+                                if (!headerChecked && n >= 2) {
+                                    if (buf[0] != 0x50.toByte() || buf[1] != 0x4B.toByte()) {
+                                        throw IOException("Invalid APK zip header")
+                                    }
+                                    headerChecked = true
+                                }
                                 downloaded += n
                                 output.write(buf, 0, n)
                                 onProgress(((100L * downloaded) / totalLen).toInt().coerceIn(0, 100))
@@ -123,10 +217,14 @@ class AppUpdates(
                             output.fd.sync()
                         }
                     }
+                    if (downloaded < 500_000L) throw IOException("APK incomplete ($downloaded bytes)")
                 }
                 validateApk(part, info)
                 if (!part.renameTo(dest)) throw IOException("Could not save APK")
                 return@withContext dest
+            } catch (e: CancellationException) {
+                part.delete()
+                throw e
             } catch (e: Exception) {
                 part.delete()
                 lastErr = e
@@ -171,5 +269,23 @@ class AppUpdates(
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         )
         return true
+    }
+
+    companion object {
+        private val CHINA_PROXY_PREFIXES = listOf(
+            "https://gh-proxy.org/",
+            "https://hk.gh-proxy.org/",
+            "https://cdn.gh-proxy.org/",
+            "https://edgeone.gh-proxy.org/",
+            "https://gh-proxy.com/",
+            "https://gh-proxy.net/",
+            "https://ghfast.top/",
+            "https://ghproxy.net/",
+            "https://ghproxy.cc/",
+            "https://mirror.ghproxy.com/",
+            "https://gh.llkk.cc/",
+            "https://gh.ddlc.top/",
+            "https://github.moeyy.xyz/"
+        )
     }
 }

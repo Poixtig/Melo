@@ -1,8 +1,8 @@
 {
-  "versionName": "0.3.8",
-  "versionCode": 20,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.8/Melo-v0.3.8-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.8/Melo-v0.3.8-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.8",
-  "notes": "Melo v0.3.8（安全加固）：\n1. OTA 更新器新增严格官方 HTTPS 域名白名单校验（仅放行 github.com/Poixtig/Melo 与 objects.githubusercontent.com 官方 .apk 安装包），防止第三方加速镜像篡改下载地址。"
+  "versionName": "0.3.9",
+  "versionCode": 21,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.9/Melo-v0.3.9-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.9/Melo-v0.3.9-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.9",
+  "notes": "Melo v0.3.9（多国内镜像并发竞速 OTA 升级）：\n1. 扩展至 13 个国内 GitHub 加速镜像节点 + jsDelivr CDN，检查更新改为首个胜出即取消其余协程，大幅缩短检查耗时；\n2. APK 下载新增 Range 并发探针测速择优与断流自动顺延切换，并保持严格官方域名白名单与证书签名校验。"
 }
