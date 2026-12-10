@@ -1,11 +1,8 @@
 package com.qqmusictv.ui.viewmodel
 
-import com.qqmusictv.i18n.tr
-import com.qqmusictv.R
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.qqmusictv.data.AccountPreferences
 import com.qqmusictv.data.OnboardingPreferences
 import com.qqmusictv.media.InAppWebServer
 import com.qqmusictv.media.PhoneServerPhase

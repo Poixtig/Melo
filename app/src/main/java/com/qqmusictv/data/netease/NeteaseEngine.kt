@@ -10,7 +10,6 @@ import com.qqmusictv.data.network.ArtistFullDto
 import com.qqmusictv.data.network.HomeSection
 import com.qqmusictv.data.network.LyricBackground
 import com.qqmusictv.data.network.LyricLine
-import com.qqmusictv.data.network.LyricWord
 import com.qqmusictv.data.network.PlaylistDto
 import com.qqmusictv.data.network.SearchResponse
 import com.qqmusictv.data.network.SongDto

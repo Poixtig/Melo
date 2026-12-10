@@ -72,9 +72,6 @@ import com.qqmusictv.ui.viewmodel.NavigationViewModel
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
 import com.qqmusictv.ui.viewmodel.dismissMutExpired
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.text.TextStyle
-import com.qqmusictv.data.model.Song
 import androidx.compose.material3.Text
 
 // Tab switches are instant (no slide, no snapshot): a full-screen PixelCopy plus a second

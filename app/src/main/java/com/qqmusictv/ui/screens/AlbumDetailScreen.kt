@@ -1,7 +1,6 @@
 package com.qqmusictv.ui.screens
 
 import com.qqmusictv.i18n.tr
-import com.qqmusictv.ui.components.menuInitialFocus
 import com.qqmusictv.R
 
 import com.qqmusictv.ui.components.pageHorizontalInset
@@ -9,22 +8,14 @@ import com.qqmusictv.ui.components.FadeThrough
 import com.qqmusictv.ui.components.TouchSurface as Surface
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight

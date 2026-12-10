@@ -10,7 +10,6 @@ import com.qqmusictv.ui.components.pageHorizontalInset
 import com.qqmusictv.ui.components.FadeThrough
 import com.qqmusictv.ui.components.TouchSurface as Surface
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import com.qqmusictv.ui.navigation.ReturnLazyColumn as LazyColumn
@@ -19,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.qqmusictv.ui.components.returnToTabOnUp
 import com.qqmusictv.ui.components.rememberTabAwareListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,11 +25,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
-import com.qqmusictv.data.repository.CategoryGroup
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,7 +37,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.*
 import com.qqmusictv.ui.components.AlbumCard
-import com.qqmusictv.ui.viewmodel.HomeSection
 import com.qqmusictv.data.AccountPreferences
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
@@ -50,7 +45,6 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.core.content.edit
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*

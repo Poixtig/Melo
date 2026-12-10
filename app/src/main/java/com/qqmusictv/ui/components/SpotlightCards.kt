@@ -5,7 +5,6 @@ import com.qqmusictv.R
 
 import com.qqmusictv.ui.components.TouchCard as Card
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*

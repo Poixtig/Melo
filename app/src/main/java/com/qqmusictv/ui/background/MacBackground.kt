@@ -27,7 +27,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 private data class MacArtworkFrame(val source: Bitmap, val fallback: Bitmap)
 

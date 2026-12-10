@@ -17,8 +17,6 @@ import android.view.TextureView
 import android.view.View
 import com.qqmusictv.data.NetworkLog
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.max
-import kotlin.math.min
 
 /** A composited background texture: never owns touch, focus, an audio decoder or the player. */
 internal class MacTextureView(context: Context, private val clock: MacClock, private val onFailure: () -> Unit) :

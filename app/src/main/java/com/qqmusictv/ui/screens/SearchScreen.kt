@@ -1,7 +1,6 @@
 package com.qqmusictv.ui.screens
 
 import com.qqmusictv.i18n.tr
-import com.qqmusictv.ui.components.menuInitialFocus
 import com.qqmusictv.R
 
 import com.qqmusictv.ui.components.focusedArtworkBorder
@@ -32,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.itemsIndexed
 import coil.compose.AsyncImage
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Brush
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -41,8 +39,6 @@ import com.qqmusictv.ui.components.rememberTabAwareListState
 import com.qqmusictv.ui.navigation.ReturnLazyColumn as LazyColumn
 import com.qqmusictv.ui.navigation.ReturnLazyRow as LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import com.qqmusictv.ui.navigation.ReturnLazyVerticalGrid as LazyVerticalGrid
 import com.qqmusictv.ui.navigation.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.tv.material3.*

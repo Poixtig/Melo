@@ -7,13 +7,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.*
 import androidx.navigation.compose.composable
 import com.qqmusictv.ui.components.LocalMotionInteractive
-import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 

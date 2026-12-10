@@ -1,6 +1,5 @@
 package com.qqmusictv
 
-import com.qqmusictv.i18n.tr
 
 import android.os.Build
 import android.os.Bundle

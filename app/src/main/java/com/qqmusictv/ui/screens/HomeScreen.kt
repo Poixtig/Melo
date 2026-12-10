@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
 import com.qqmusictv.ui.navigation.ReturnLazyRow as LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.tv.material3.*

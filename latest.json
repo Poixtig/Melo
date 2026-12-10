@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.8",
-  "versionCode": 30,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.8/Melo-v0.4.8-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.8/Melo-v0.4.8-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.8",
-  "notes": "Melo v0.4.8（架构解耦 + 局域网安全加固 + GPU 渲染优化）：\n1. 架构解耦：将 PlayerViewModel 拆分为 LyricsCoordinator、PlayerRadioActions、PlayerSongEnrichment 与 PlayerCrossfadeActions 独立模块，并将 InAppWebServer 拆分为 WebServerSecurity 与 WebServerPages；\n2. 安全加固：收紧局域网服务 CORS 与 POST Origin 同源校验，拦截跨站伪造请求；\n3. 性能提升：StartupBrand 动画切换为 GPU graphicsLayer 缩放，消除启动页布局重算开销。"
+  "versionName": "0.4.9",
+  "versionCode": 31,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.9/Melo-v0.4.9-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.9/Melo-v0.4.9-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.9",
+  "notes": "Melo v0.4.9（播放状态模型解耦 + 全量冗余导入精简）：\n1. 科学解耦：将 RepeatMode、NowPlayingBackground 与 PlayerState 从 PlayerViewModel 抽离为独立的 PlayerState.kt 模块；\n2. 代码精简：全量核查并清理 Melo 各页面与 ViewModel 中的冗余无效导入，保持前后端与 UI 严格对应。"
 }
