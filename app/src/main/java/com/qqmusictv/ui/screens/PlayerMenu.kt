@@ -65,6 +65,12 @@ internal fun SongDestinationsPopup(
     }
     val hasArtist = !ids.first.isNullOrBlank()
     val hasAlbum = !ids.second.isNullOrBlank()
+    LaunchedEffect(visible, hasArtist, hasAlbum) {
+        if (visible) {
+            withFrameNanos { }
+            runCatching { firstFocus.requestFocus() }
+        }
+    }
     PlayerBubbleMenu(visibility, onDismiss, initialFocus = firstFocus, focusAvailable = true) {
         if (resolving) {
             Text(
@@ -86,12 +92,10 @@ internal fun SongDestinationsPopup(
             icon = Glyph.ALBUM,
             enabled = hasAlbum,
         ) { ids.second?.let(onAlbumClick) }
-        if (!hasArtist && !hasAlbum) {
-            NpMenuItem(
-                if (english) "Close" else "关闭",
-                modifier = Modifier.focusRequester(firstFocus),
-            ) { onDismiss() }
-        }
+        NpMenuItem(
+            if (english) "Close" else "关闭",
+            modifier = if (!hasArtist && !hasAlbum) Modifier.focusRequester(firstFocus) else Modifier,
+        ) { onDismiss() }
     }
 }
 
@@ -119,8 +123,7 @@ internal fun NpMenuItem(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .onFocusChanged { focused = it.isFocused }
-            .clip(itemShape),
+            .onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(itemShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
@@ -130,7 +133,7 @@ internal fun NpMenuItem(
         ),
         scale = ClickableSurfaceDefaults.scale(
             scale = 1f,
-            focusedScale = 1.02f,
+            focusedScale = 1f,
             pressedScale = 0.98f,
             disabledScale = 1f,
             focusedDisabledScale = 1f,

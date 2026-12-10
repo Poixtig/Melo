@@ -81,6 +81,7 @@ import androidx.compose.material3.Text
 // full-screen bitmap layer cost ~700–800ms in the draw phase on this device's GPU, while the
 // page rebuild itself is nearly free once warm.
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     val navController = rememberNavController()
@@ -277,6 +278,8 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
         )
     }
     val tabContentFocus = remember { FocusRequester() }
+    val miniPlayerFocus = remember { FocusRequester() }
+    val visibleSelectedTab = (pendingTab ?: destinationTab).takeIf { it != TopNavTab.NowPlaying } ?: lastTabRoot
     val browseReturnPage = remember { com.qqmusictv.ui.navigation.ReturnPageState() }
     val libraryReturnPage = remember { com.qqmusictv.ui.navigation.ReturnPageState() }
     val searchReturnPage = remember { com.qqmusictv.ui.navigation.ReturnPageState() }
@@ -377,6 +380,9 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     val goToNowPlaying by navVm.goToNowPlaying.collectAsState()
     LaunchedEffect(goToNowPlaying) {
         if (goToNowPlaying) {
+            focusManager.clearFocus(force = true)
+            pendingTab = null
+            navBarHasFocus = false
             selectedTab = TopNavTab.NowPlaying
             if (navController.currentDestination?.route != Screen.NowPlaying.route) {
                 navController.navigate(Screen.NowPlaying.route) { launchSingleTop = true }
@@ -472,7 +478,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                 }
                 .focusRequester(tabContentFocus)
                 .contentFocusExitPolicy(isOnNowPlaying, browsingRoot,
-                    tabFocus.getValue(pendingTab ?: destinationTab), tabsReachable = tabBarVisible)
+                    tabFocus.getValue(visibleSelectedTab), tabsReachable = tabBarVisible)
                 .focusGroup(),
         ) {
             // Memoised page bodies: the shell recomposes several times per switch (pill, focus,
@@ -598,7 +604,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                 // left, and aside again as the player slides home.
                 .graphicsLayer { translationX = navShift.value * size.width }
                 .focusRequester(contentFocus)
-                .contentFocusExitPolicy(isOnNowPlaying, browsingRoot, tabFocus.getValue(pendingTab ?: destinationTab), tabsReachable = tabBarVisible)
+                .contentFocusExitPolicy(isOnNowPlaying, browsingRoot, tabFocus.getValue(visibleSelectedTab), tabsReachable = tabBarVisible)
                 .focusGroup(),
         ) {
             // The four tab roots live in the shell's persistent layer above; these entries only
@@ -731,9 +737,20 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                     .drawWithContent {
                         if (playerAlpha.value > 0.005f) drawContent()
                     }
-                    // canFocus=false also removes the whole subtree from focus search, so a parked
-                    // player can never steal the cursor from the page the user is on.
-                    .focusProperties { canFocus = isOnNowPlaying },
+                    // Hard focus fence: when active, focus is strictly trapped inside NowPlaying
+                    // so UP/DOWN/LEFT/RIGHT/MENU can never escape to TopNavBar or underlying tabs;
+                    // when parked, canFocus=false removes it from focus search completely.
+                    .focusProperties {
+                        canFocus = isOnNowPlaying
+                        if (isOnNowPlaying) {
+                            up = FocusRequester.Cancel
+                            down = FocusRequester.Cancel
+                            left = FocusRequester.Cancel
+                            right = FocusRequester.Cancel
+                            onExit = { cancelFocusChange() }
+                        }
+                    }
+                    .focusGroup(),
             ) {
                 // The player is outside the NavHost, so the shell supplies the focus-memory page
                 // that its placeholder destination would otherwise provide. Without it, coming
@@ -818,55 +835,52 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
             ),
             label = "tabBarAlpha",
         )
+        val miniSong = playerState.currentSong
+        val activeContentFocus = when (currentRoute) {
+            Screen.Library.route -> libraryContentFocus
+            Screen.Browse.route, Screen.Search.route, Screen.DevMenu.route -> tabContentFocus
+            else -> contentFocus
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                // A bar that still owns focus must never become non-focusable: doing so dropped
-                // the cursor into the player content (the play button) mid-navigation.
-                .motionInput(tabBarVisible || navBarHasFocus)
+                // Strictly non-focusable on NowPlaying so hidden tabs can NEVER steal focus or fire onSelect(Browse).
+                .motionInput(tabBarVisible)
                 .graphicsLayer { alpha = tabBarAlpha }
                 .onFocusChanged {
-                    // Raw focus (not gated on visibility) keeps the player chrome awake while the
-                    // capsule owns the cursor, so the bar cannot hide out from under it.
-                    navVm.setTabsFocused(it.hasFocus)
+                    navVm.setTabsFocused(it.hasFocus && tabBarVisible)
                     val hasFocus = it.hasFocus && tabBarVisible && !contentFocusHandoff
                     if (hasFocus && !navBarHasFocus && inputModeManager.inputMode == androidx.compose.ui.input.InputMode.Keyboard)
                         tabFocusEntryId++
                     navBarHasFocus = hasFocus
                 }
                 .focusProperties {
-                    onEnter = { if (!contentFocusHandoff && inputModeManager.inputMode == androidx.compose.ui.input.InputMode.Keyboard)
-                        tabFocus.getValue(pendingTab ?: destinationTab).requestFocus() }
+                    canFocus = tabBarVisible
+                    onEnter = {
+                        if (tabBarVisible && !contentFocusHandoff && inputModeManager.inputMode == androidx.compose.ui.input.InputMode.Keyboard) {
+                            runCatching { tabFocus.getValue(visibleSelectedTab).requestFocus() }
+                        }
+                    }
                 }.focusGroup(),
         ) {
             TopNavBar(
-                selected = pendingTab ?: destinationTab,
+                selected = visibleSelectedTab,
                 focusEntryId = tabFocusEntryId,
-                navigationHasFocus = navBarHasFocus && !contentFocusHandoff,
-                focusEnabled = !contentFocusHandoff,
+                navigationHasFocus = navBarHasFocus && tabBarVisible && !contentFocusHandoff,
+                focusEnabled = tabBarVisible && !contentFocusHandoff,
+                rightEdgeFocusRequester = if (tabBarVisible && miniSong != null) miniPlayerFocus else null,
                 avatarUrl = avatarUrl,
                 onAvatarLoadError = profileVm::onAvatarDisplayError,
                 tabFocusRequesters = tabFocus,
                 onTabFocusChanged = { tab, focused ->
                     if (focused && tabBarVisible) focusedTopTab = tab else if (focusedTopTab == tab) focusedTopTab = null
-                    // Browsing the tabs on top of the player counts as activity: keep the chrome
-                    // (and with it the tab bar) awake while the user moves across them.
-                    if (focused && isOnNowPlaying) navVm.wakePlayerControls()
                 },
-                contentFocusRequester = when (currentRoute) {
-                    Screen.Library.route -> libraryContentFocus
-                    Screen.Browse.route, Screen.Search.route, Screen.DevMenu.route -> tabContentFocus
-                    else -> contentFocus
-                },
-                // 播放页没有可聚焦的内容容器，DOWN 回调进播放页把光标送回播放按钮。
-                onDown = {
-                    val request = playerContentFocusLink.request
-                    if (isOnNowPlaying && request != null) { request(); true } else false
-                },
-                // Restore the original V12 beat-reactive marker for music and video.
+                contentFocusRequester = activeContentFocus,
+                onDown = null,
                 isPlaying = playerState.isPlaying,
                 beatAnalyzer = playerVm.beatAnalyzer,
                 onSelect = { tab ->
+                    if (!tabBarVisible || isOnNowPlaying) return@TopNavBar
                     val activeRoute = navController.currentDestination?.route
                     if (returnState.contentFocusHandoff) return@TopNavBar
                     pendingTab = if (activeRoute == tab.route) null else tab
@@ -876,7 +890,6 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
             )
         }
         // Sleek floating mini-entry pill on browsing tabs when a track is loaded, to jump into standalone fullscreen NowPlaying
-        val miniSong = playerState.currentSong
         if (tabBarVisible && miniSong != null) {
             Box(
                 modifier = Modifier
@@ -884,7 +897,18 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                     .padding(top = 20.dp, end = 32.dp)
             ) {
                 com.qqmusictv.ui.components.TouchSurface(
-                    onClick = { navVm.navigateToNowPlaying() },
+                    onClick = {
+                        focusManager.clearFocus(force = true)
+                        navVm.navigateToNowPlaying()
+                    },
+                    modifier = Modifier
+                        .focusRequester(miniPlayerFocus)
+                        .focusProperties {
+                            left = tabFocus.getValue(TopNavTab.Search)
+                            right = FocusRequester.Cancel
+                            up = FocusRequester.Cancel
+                            down = activeContentFocus
+                        },
                     shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(50)),
                     colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
                         containerColor = androidx.compose.ui.graphics.Color(0x5A000000),

@@ -83,6 +83,7 @@ fun TopNavBar(
     focusEntryId: Int = 0,
     navigationHasFocus: Boolean = true,
     focusEnabled: Boolean = true,
+    rightEdgeFocusRequester: FocusRequester? = null,
     /** 播放页没有可聚焦容器：DOWN 交给页面自己的焦点逻辑，返回 true 表示已消费。 */
     onDown: (() -> Boolean)? = null,
 ) {
@@ -210,12 +211,12 @@ fun TopNavBar(
                         }
                         .onFocusChanged {
                             onTabFocusChanged(tab, it.isFocused)
-                            if (it.isFocused && inputModeManager.inputMode == androidx.compose.ui.input.InputMode.Keyboard) onSelect(tab)
+                            if (it.isFocused && focusEnabled && inputModeManager.inputMode == androidx.compose.ui.input.InputMode.Keyboard) onSelect(tab)
                         }
                         .focusProperties {
                             canFocus = focusEnabled
                             left = if (index == 0) FocusRequester.Cancel else tabFocus.getValue(visibleTabs[index - 1])
-                            right = if (index == visibleTabs.lastIndex) FocusRequester.Cancel else tabFocus.getValue(visibleTabs[index + 1])
+                            right = if (index == visibleTabs.lastIndex) (rightEdgeFocusRequester ?: FocusRequester.Cancel) else tabFocus.getValue(visibleTabs[index + 1])
                             contentFocusRequester?.let { down = it }
                         }
                         .onPreviewKeyEvent { event ->

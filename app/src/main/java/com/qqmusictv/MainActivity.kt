@@ -103,10 +103,10 @@ class MainActivity : ComponentActivity() {
             return true
         }
         if (navVm.consumePlayerWakeKey(event)) return true
-        val immersiveHorizontal = navVm.isOnNowPlaying && !navVm.playerChromeVisible.value &&
-            (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
         val isBackKey = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE
-        if (event.action == KeyEvent.ACTION_DOWN && navVm.isOnNowPlaying && !immersiveHorizontal && !isBackKey) {
+        val isVerticalWake = event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+        val shouldNoteInteraction = if (!navVm.playerChromeVisible.value) isVerticalWake else !isBackKey
+        if (event.action == KeyEvent.ACTION_DOWN && navVm.isOnNowPlaying && shouldNoteInteraction) {
             navVm.notePlayerInteraction()
         }
         if (com.qqmusictv.ui.navigation.dispatchRemoteMenu(event, { super.dispatchKeyEvent(it) }) {

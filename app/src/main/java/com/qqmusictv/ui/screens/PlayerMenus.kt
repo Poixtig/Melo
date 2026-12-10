@@ -39,18 +39,24 @@ internal fun PlayerBubbleMenu(
     }
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false,
+        ),
     ) {
-        Column(
-            modifier = Modifier
-                .width(300.dp)
-                .clip(shape)
-                .background(MeloGlass.dialogFill(), shape)
-                .border(1.dp, MeloGlass.dialogRim(), shape)
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            content = content,
-        )
+        Box(modifier = Modifier.padding(24.dp)) {
+            Column(
+                modifier = Modifier
+                    .width(312.dp)
+                    .clip(shape)
+                    .background(MeloGlass.dialogFill(), shape)
+                    .border(1.dp, MeloGlass.dialogRim(), shape)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                content = content,
+            )
+        }
     }
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.BoxScope
@@ -65,7 +66,7 @@ private const val ENTRY_CHOREO_MS = 800  // 居中停留 0.8s，期间预热播�
 /** DIAGNOSTIC: off = don't spin up the motion-artwork video decoder (CPU test). */
 private const val MOTION_ENABLED = true
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun NowPlayingScreen(
     playerVm: PlayerViewModel,
@@ -158,8 +159,22 @@ fun NowPlayingScreen(
     LaunchedEffect(interaction) { lastInteractionMs = System.currentTimeMillis(); chromeVisible = true }
     LaunchedEffect(immersiveReturnReq) {
         if (immersiveReturnReq > 0) {
+            showSongDestinations = false
+            showLyricsMenu = false
             chromeVisible = false
             navVm.setPlayerChromeVisible(false)
+            runCatching { immersiveFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(showQueue) {
+        if (showQueue) {
+            showSongDestinations = false
+            showLyricsMenu = false
+        }
+    }
+    LaunchedEffect(active, chromeVisible) {
+        if (active && !chromeVisible && !showQueue && !showSongDestinations && !showLyricsMenu) {
+            runCatching { immersiveFocus.requestFocus() }
         }
     }
     val tabsFocused by navVm.tabsFocused.collectAsState()
@@ -188,6 +203,7 @@ fun NowPlayingScreen(
     var pulseTransport by remember { mutableStateOf<TransportIcon?>(null) }
     var pulseJob by remember { mutableStateOf<Job?>(null) }
     val queueFirstFocus = remember { FocusRequester() }
+    val immersiveFocus = remember { FocusRequester() }
     val seekBarAlpha by animateFloatAsState(
         targetValue = if (chromeVisible || immersiveSeekVisible) 1f else 0f,
         animationSpec = tween(if (uiMotion.enabled) 220 else 0),
@@ -218,32 +234,44 @@ fun NowPlayingScreen(
             // The wake-up gate belongs only to the player, never to the floating tabs.
             .onPreviewKeyEvent { event ->
                 val isHorizontal = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
-                if (active && (!chromeVisible || isHoldingSeek) && song != null && !showSongDestinations && !showLyricsMenu && isHorizontal) {
+                if (active && (!chromeVisible || isHoldingSeek) && song != null && !showSongDestinations && !showLyricsMenu && !showQueue && isHorizontal) {
                     val dir = if (event.key == Key.DirectionRight) 1 else -1
-                    val duration = song.durationMs.takeIf { it > 0L } ?: 0L
+                    val playerDur = playerVm.player.duration.takeIf { it > 0L }
+                    val duration = playerDur ?: song.durationMs.takeIf { it > 0L } ?: 0L
+                    val maxSeekMs = (duration - 1_000L).coerceAtLeast(0L)
                     when (event.type) {
                         KeyEventType.KeyDown -> {
-                            if (event.nativeKeyEvent.repeatCount == 0 && !isHoldingSeek) {
-                                seekJob?.cancel()
-                                seekJob = scope.launch {
-                                    delay(280L)
+                            val startSeekLoop: () -> Unit = {
+                                if (!isHoldingSeek && duration > 0L) {
                                     pendingTapJob?.cancel()
                                     pendingTapJob = null
                                     pendingTapDir = 0
-                                    if (duration > 0L) {
-                                        isHoldingSeek = true
-                                        immersiveSeekHideJob?.cancel()
-                                        immersiveSeekVisible = true
-                                        var targetMs = smoothProgress.value.coerceIn(0L, duration)
+                                    isHoldingSeek = true
+                                    immersiveSeekHideJob?.cancel()
+                                    immersiveSeekVisible = true
+                                    val startMs = (seekPreviewMs ?: playerVm.player.currentPosition.takeIf { it >= 0L } ?: smoothProgress.value).coerceIn(0L, maxSeekMs)
+                                    seekPreviewMs = startMs
+                                    seekJob?.cancel()
+                                    seekJob = scope.launch {
+                                        var targetMs = startMs
                                         var heldMs = 0L
                                         while (true) {
                                             val step = if (heldMs >= 2_000L) 10_000L else 5_000L
-                                            targetMs = (targetMs + dir * step).coerceIn(0L, duration)
+                                            targetMs = (targetMs + dir * step).coerceIn(0L, maxSeekMs)
                                             seekPreviewMs = targetMs
-                                            delay(160L)
-                                            heldMs += 160L
+                                            delay(150L)
+                                            heldMs += 150L
                                         }
                                     }
+                                }
+                            }
+                            if (event.nativeKeyEvent.repeatCount > 0) {
+                                startSeekLoop()
+                            } else if (!isHoldingSeek) {
+                                seekJob?.cancel()
+                                seekJob = scope.launch {
+                                    delay(260L)
+                                    startSeekLoop()
                                 }
                             }
                             return@onPreviewKeyEvent true
@@ -252,7 +280,7 @@ fun NowPlayingScreen(
                             seekJob?.cancel()
                             seekJob = null
                             if (isHoldingSeek) {
-                                val commitMs = seekPreviewMs
+                                val commitMs = seekPreviewMs?.coerceIn(0L, maxSeekMs)
                                 isHoldingSeek = false
                                 seekPreviewMs = null
                                 if (commitMs != null && duration > 0L) playerVm.player.seekTo(commitMs)
@@ -263,23 +291,18 @@ fun NowPlayingScreen(
                                 }
                                 return@onPreviewKeyEvent true
                             }
+                            // Pure immersive Left/Right: double-tap skips track silently, single-tap NEVER wakes controls
                             if (pendingTapDir == dir) {
                                 pendingTapJob?.cancel()
                                 pendingTapJob = null
                                 pendingTapDir = 0
-                                // Pure immersive track switch: stay in immersive mode without waking controls
                                 if (dir == 1) playerVm.next() else playerVm.prev()
                             } else {
                                 pendingTapJob?.cancel()
                                 pendingTapDir = dir
                                 pendingTapJob = scope.launch {
-                                    delay(180L)
-                                    if (pendingTapDir == dir && !isHoldingSeek) {
-                                        pendingTapDir = 0
-                                        chromeVisible = true
-                                        navVm.setPlayerChromeVisible(true)
-                                        lastInteractionMs = System.currentTimeMillis()
-                                    }
+                                    delay(320L)
+                                    if (pendingTapDir == dir) pendingTapDir = 0
                                 }
                             }
                             return@onPreviewKeyEvent true
@@ -287,11 +310,25 @@ fun NowPlayingScreen(
                         else -> return@onPreviewKeyEvent true
                     }
                 }
-                if(navVm.consumePlayerWakeKey(event.nativeKeyEvent)) true
+                if (active && !chromeVisible && !showQueue && !showSongDestinations && !showLyricsMenu) {
+                    // In pure immersive mode, ONLY UP/DOWN wake the controls; swallow Center/Enter so they don't wake or leak.
+                    if (event.key == Key.DirectionUp || event.key == Key.DirectionDown) {
+                        if (navVm.consumePlayerWakeKey(event.nativeKeyEvent)) return@onPreviewKeyEvent true
+                        if (event.type == KeyEventType.KeyDown) {
+                            lastInteractionMs = System.currentTimeMillis()
+                            chromeVisible = true
+                            navVm.setPlayerChromeVisible(true)
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    if (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter) {
+                        return@onPreviewKeyEvent true
+                    }
+                }
+                if (navVm.consumePlayerWakeKey(event.nativeKeyEvent)) true
                 else {
-                    if(event.type==KeyEventType.KeyDown && isNavKey(event.key)) {
-                        lastInteractionMs=System.currentTimeMillis()
-                        chromeVisible=true
+                    if (event.type == KeyEventType.KeyDown && chromeVisible && isNavKey(event.key)) {
+                        lastInteractionMs = System.currentTimeMillis()
                     }
                     false
                 }
@@ -299,6 +336,20 @@ fun NowPlayingScreen(
     ) {
         val screenWidth = maxWidth
         val screenHeight = maxHeight
+        // Invisible focus anchor inside NowPlaying so hiding chrome/queue never drops focus to other layers.
+        Box(
+            Modifier
+                .size(1.dp)
+                .focusRequester(immersiveFocus)
+                .focusProperties {
+                    canFocus = active && !chromeVisible && !showQueue
+                    up = FocusRequester.Cancel
+                    down = FocusRequester.Cancel
+                    left = FocusRequester.Cancel
+                    right = FocusRequester.Cancel
+                }
+                .focusable()
+        )
         // 全屏歌词已移除 —— 始终分屏模式，焦点 scope 停在 Split。
         LaunchedEffect(Unit) { scope.launch { focusScope.enter(PlayerMode.Split) } }
         // 顶部胶囊的 DOWN 落点：回到播放按钮。
