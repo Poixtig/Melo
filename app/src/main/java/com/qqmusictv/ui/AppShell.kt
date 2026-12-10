@@ -748,12 +748,6 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                     // when parked, canFocus=false removes it from focus search completely.
                     .focusProperties {
                         canFocus = isOnNowPlaying
-                        if (isOnNowPlaying) {
-                            up = FocusRequester.Cancel
-                            down = FocusRequester.Cancel
-                            left = FocusRequester.Cancel
-                            right = FocusRequester.Cancel
-                        }
                     },
             ) {
                 // The player is outside the NavHost, so the shell supplies the focus-memory page

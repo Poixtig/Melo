@@ -324,6 +324,9 @@ fun NowPlayingScreen(
                         return@onPreviewKeyEvent true
                     }
                     if (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            playerVm.togglePlayPause()
+                        }
                         return@onPreviewKeyEvent true
                     }
                 }
@@ -345,10 +348,6 @@ fun NowPlayingScreen(
                 .focusRequester(immersiveFocus)
                 .focusProperties {
                     canFocus = active && !chromeVisible && !showQueue
-                    up = FocusRequester.Cancel
-                    down = FocusRequester.Cancel
-                    left = FocusRequester.Cancel
-                    right = FocusRequester.Cancel
                 }
                 .focusable()
         )

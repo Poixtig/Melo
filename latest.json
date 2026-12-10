@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.3",
-  "versionCode": 25,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.3/Melo-v0.4.3-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.3/Melo-v0.4.3-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.3",
-  "notes": "Melo v0.4.3（修复播放页返回卡死 + 冷启动焦点 + 浏览页首项上下切换 + 柔和页签过渡）：\n1. 紧急修复播放页按返回键被吞掉无法退出的严重 Bug：移除误拦截 FocusDirection.Exit 的焦点围栏，恢复标准两段式返回（纯沉浸态按一次返回唤醒控栏，再按一次返回退出到主页/上一页；待播打开时按返回先收起待播）；\n2. 修复冷启动刚打开应用无初始焦点导致动不了的问题：启动就绪后自动聚焦顶栏「浏览」，方向键立即可用；\n3. 修复在浏览页按菜单键进播放页时页面先异常下滑框选随机歌曲的问题；\n4. 修复网易云浏览页「精选歌单」「私人 FM」等货架第一项按上键无法切到上一行的焦点陷阱；\n5. 为「浏览 / 资料库 / 设置 / 搜索」顶栏页签切换增加 120ms 轻量 GPU 淡入过渡，消除生硬直切感。"
+  "versionName": "0.4.4",
+  "versionCode": 26,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.4/Melo-v0.4.4-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.4/Melo-v0.4.4-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.4",
+  "notes": "Melo v0.4.4（修复控栏态四方向导航被禁 & 沉浸态确认键直接暂停/播放）：\n1. 修复控栏显示态（图1）上下左右键被父层误禁的问题：移除 PlayerLayer 父级方向键拦截，控栏显示时可正常上下左右移动光标到收藏、上一首、暂停、下一首、循环、进度条、歌名/艺人专辑、待播按钮与歌词选项（隐形顶栏仍保持 canFocus=false 严格隔离）；\n2. 修复全沉浸播放态（图2）按确认键无法暂停/播放的问题：全沉浸态下按 OK/确认键可直接切换暂停/播放，左右键仍保持纯沉浸双击切歌与长按拉进度条，上下键唤醒控栏。"
 }
