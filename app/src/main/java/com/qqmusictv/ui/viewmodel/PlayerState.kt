@@ -111,8 +111,8 @@ data class PlayerState(
 /** Hidden LYRICS baseline: the Fire TV shows the lyric line ~200 ms before you hear the word even over
  *  HDMI, so the lyric clock is always shifted by this. Internal — never surfaced in the UI, so the
  *  menu's "extra" reads 0 normally. The BEAT does NOT get this baseline (it's already aligned on HDMI). */
-private const val LYRICS_BASELINE_MS = 200L
+internal const val LYRICS_BASELINE_MS = 200L
 /** Added to BOTH the beat and the lyrics when a Bluetooth output is live (Automatic mode). Bluetooth
  *  delays the actual sound by roughly this much; an estimate, since Android exposes no exact figure. */
-private const val BT_DELTA_MS = 350L
+internal const val BT_DELTA_MS = 350L
 
