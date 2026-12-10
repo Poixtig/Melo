@@ -34,6 +34,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -150,16 +151,14 @@ fun NowPlayingScreen(
         onDispose {
             playerVm.nowPlayingVisible = false
             navVm.setPlayerChromeVisible(true)
-            // Reset while parked off-screen so the next entry starts from the centered frame
-            // without visibly fading the already-settled layout back out.
-            entryCentered = true
+            // Keep settled layout during exit fade to prevent mid-exit recomposition stutter
         }
     }
     LaunchedEffect(interaction) { lastInteractionMs = System.currentTimeMillis(); chromeVisible = true }
     val tabsFocused by navVm.tabsFocused.collectAsState()
     // A parked page must not keep its own auto-hide timer running.
     PlayerChromeAutoHide(song?.id, state.isLoading, state.isPlaying && active, lastInteractionMs,
-        showSongDestinations || showLyricsMenu || !active) {
+        showSongDestinations || showLyricsMenu || showQueue || !active) {
         chromeVisible = it
         navVm.setPlayerChromeVisible(it)
     }
@@ -177,20 +176,16 @@ fun NowPlayingScreen(
     var seekJob by remember { mutableStateOf<Job?>(null) }
     var isHoldingSeek by remember { mutableStateOf(false) }
     var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
+    var immersiveSeekVisible by remember { mutableStateOf(false) }
+    var immersiveSeekHideJob by remember { mutableStateOf<Job?>(null) }
     var pulseTransport by remember { mutableStateOf<TransportIcon?>(null) }
     var pulseJob by remember { mutableStateOf<Job?>(null) }
-
-    fun triggerTransportPulse(icon: TransportIcon) {
-        pulseJob?.cancel()
-        pulseTransport = icon
-        chromeVisible = true
-        navVm.setPlayerChromeVisible(true)
-        lastInteractionMs = System.currentTimeMillis()
-        pulseJob = scope.launch {
-            delay(550L)
-            pulseTransport = null
-        }
-    }
+    val queueFirstFocus = remember { FocusRequester() }
+    val seekBarAlpha by animateFloatAsState(
+        targetValue = if (chromeVisible || immersiveSeekVisible) 1f else 0f,
+        animationSpec = tween(if (uiMotion.enabled) 220 else 0),
+        label = "playerSeekBarAlpha",
+    )
 
     DisposableEffect(active, song?.id) {
         onDispose {
@@ -201,6 +196,9 @@ fun NowPlayingScreen(
             seekJob = null
             isHoldingSeek = false
             seekPreviewMs = null
+            immersiveSeekHideJob?.cancel()
+            immersiveSeekHideJob = null
+            immersiveSeekVisible = false
             pulseJob?.cancel()
             pulseJob = null
             pulseTransport = null
@@ -227,16 +225,14 @@ fun NowPlayingScreen(
                                     pendingTapDir = 0
                                     if (duration > 0L) {
                                         isHoldingSeek = true
-                                        chromeVisible = true
-                                        navVm.setPlayerChromeVisible(true)
-                                        lastInteractionMs = System.currentTimeMillis()
+                                        immersiveSeekHideJob?.cancel()
+                                        immersiveSeekVisible = true
                                         var targetMs = smoothProgress.value.coerceIn(0L, duration)
                                         var heldMs = 0L
                                         while (true) {
                                             val step = if (heldMs >= 2_000L) 10_000L else 5_000L
                                             targetMs = (targetMs + dir * step).coerceIn(0L, duration)
                                             seekPreviewMs = targetMs
-                                            lastInteractionMs = System.currentTimeMillis()
                                             delay(160L)
                                             heldMs += 160L
                                         }
@@ -252,21 +248,20 @@ fun NowPlayingScreen(
                                 val commitMs = seekPreviewMs
                                 isHoldingSeek = false
                                 seekPreviewMs = null
-                                lastInteractionMs = System.currentTimeMillis()
                                 if (commitMs != null && duration > 0L) playerVm.player.seekTo(commitMs)
+                                immersiveSeekHideJob?.cancel()
+                                immersiveSeekHideJob = scope.launch {
+                                    delay(1_800L)
+                                    immersiveSeekVisible = false
+                                }
                                 return@onPreviewKeyEvent true
                             }
                             if (pendingTapDir == dir) {
                                 pendingTapJob?.cancel()
                                 pendingTapJob = null
                                 pendingTapDir = 0
-                                if (dir == 1) {
-                                    playerVm.next()
-                                    triggerTransportPulse(TransportIcon.Next)
-                                } else {
-                                    playerVm.prev()
-                                    triggerTransportPulse(TransportIcon.Prev)
-                                }
+                                // Pure immersive track switch: stay in immersive mode without waking controls
+                                if (dir == 1) playerVm.next() else playerVm.prev()
                             } else {
                                 pendingTapJob?.cancel()
                                 pendingTapDir = dir
@@ -308,12 +303,11 @@ fun NowPlayingScreen(
         DisposableEffect(Unit) { onDispose { contentFocusLink.request = null } }
         // Parked off-screen the page still composes, so every Back it registers must be inert:
         // otherwise it would swallow the Back meant for the page the user is actually on.
-        // 正在播放页返回键分层：队列展开先关队列 → 控件/顶栏显示时先隐藏进入沉浸播放 → 沉浸态再按返回则退出播放页
-        androidx.activity.compose.BackHandler(enabled = active && chromeVisible && song != null && !showQueue) {
-            chromeVisible = false
-            navVm.setPlayerChromeVisible(false)
+        // Standalone NowPlaying Back behavior (NetEase TV style): close queue first, otherwise exit directly back to previous page
+        androidx.activity.compose.BackHandler(enabled = active && showQueue) {
+            navVm.toggleQueuePanel()
+            runCatching { playFocus.requestFocus() }
         }
-        androidx.activity.compose.BackHandler(enabled = active && showQueue && chromeVisible) { navVm.toggleQueuePanel() }
         val lyricsPanelVisible = !lyricsHidden && !(showQueue && chromeVisible)
         LaunchedEffect(song?.id, state.lyricsNotice, state.lyricsNoticeGeneration, state.isLoading, fontState.ready, lyricsPanelVisible) {
             if (state.lyricsNotice == com.qqmusictv.ui.viewmodel.LyricsNoticePhase.Pending &&
@@ -347,7 +341,7 @@ fun NowPlayingScreen(
                     TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)) +
                     referenceTextHeight(song.artistName,
                         TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 14.sp, fontWeight = FontWeight.Normal)) + 10.dp
-                val centeredControls=centerPlayerControls(state,lyricsHidden,showQueue&&chromeVisible,fontState.ready,artworkCentered) || entryCentered
+                val centeredControls=centerPlayerControls(state,lyricsHidden,showQueue,fontState.ready,artworkCentered) || entryCentered
                 PlayerSplitLayout(screenWidth,coverSize,spacing,
                     centered=centeredControls,
                     controls={
@@ -403,28 +397,12 @@ fun NowPlayingScreen(
                                             // tvOS Title3（24dp）：正在播放歌名字号
                                             MarqueeText(song.title, fontSize = 20.sp * UnderCoverVisualScale, fontWeight = FontWeight.SemiBold,
                                                 color = Color.White, modifier = Modifier.fillMaxWidth())
-                                            val qRev by com.qqmusictv.data.netease.AudioQualityTracker.revision.collectAsState()
-                                            val qBadge = remember(song.id, qRev) { com.qqmusictv.data.netease.AudioQualityTracker.get(song.id) }
-                                            Row(
+                                            MarqueeText(
+                                                song.artistName,
+                                                fontSize = 14.sp * UnderCoverVisualScale,
+                                                color = PlayerSecondaryColor,
                                                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center,
-                                            ) {
-                                                MarqueeText(song.artistName, fontSize = 14.sp * UnderCoverVisualScale, color = PlayerSecondaryColor,
-                                                    modifier = Modifier.weight(1f, fill = false))
-                                                if (qBadge != null) {
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Box(
-                                                        Modifier
-                                                            .clip(RoundedCornerShape(4.dp))
-                                                            .background(Color(0x26FFFFFF))
-                                                            .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(4.dp))
-                                                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                                                    ) {
-                                                        Text(qBadge, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xE6FFFFFF), maxLines = 1)
-                                                    }
-                                                }
-                                            }
+                                            )
                                         }
                                     }
                                 }
@@ -447,12 +425,24 @@ fun NowPlayingScreen(
                             }
                         }
                         Spacer(Modifier.height(0.dp))
-                        Column(Modifier.fillMaxWidth().graphicsLayer { alpha = chromeAlpha * contentAlpha }) {
-                            PlayerProgressBar(smoothProgress, song, playFocus, playerVm.player,
-                                visualScale = UnderCoverVisualScale, loading = state.isLoading && !state.isPlaying,
-                                externalScrubMs = seekPreviewMs)
+                        val qRev by com.qqmusictv.data.netease.AudioQualityTracker.revision.collectAsState()
+                        val qBadge = remember(song.id, qRev) { com.qqmusictv.data.netease.AudioQualityTracker.get(song.id) }
+                        Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().graphicsLayer { alpha = seekBarAlpha * contentAlpha }) {
+                                PlayerProgressBar(
+                                    smoothProgress, song, playFocus, playerVm.player,
+                                    visualScale = UnderCoverVisualScale,
+                                    loading = state.isLoading && !state.isPlaying,
+                                    externalScrubMs = seekPreviewMs,
+                                    qualityBadge = qBadge,
+                                )
+                            }
                             Spacer(Modifier.height(12.dp))
-                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                            Row(
+                                Modifier.fillMaxWidth().graphicsLayer { alpha = chromeAlpha * contentAlpha },
+                                Arrangement.SpaceBetween,
+                                Alignment.CenterVertically,
+                            ) {
                                 PlayerFavoriteButton(enabled=state.stationLaunch==null,visualScale=UnderCoverVisualScale) {playerVm.addToLibrary(song)}
                                 TransportButton(TransportIcon.Prev, playerVm::prev, visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor, pulsing = pulseTransport == TransportIcon.Prev)
                                 TransportButton(if (state.isPlaying) TransportIcon.Pause else TransportIcon.Play,
@@ -468,7 +458,7 @@ fun NowPlayingScreen(
                     }, panel={
                         val panel = when {
                             state.stationLaunch != null -> "station"
-                            showQueue && chromeVisible -> "queue"
+                            showQueue -> "queue"
                             lyricsHidden -> "hidden"
                             state.lyrics.isNotEmpty() -> "lyrics"
                             else -> "empty"
@@ -483,7 +473,7 @@ fun NowPlayingScreen(
                                     state.queue, state.queueIndex, state.userQueue,
                                     onSelect = playerVm::playFromQueue,
                                     onSelectUserQueue = playerVm::playFromUserQueue,
-                                    onMove = playerVm::moveQueueItem, leftFocus = playFocus,
+                                    onMove = playerVm::moveQueueItem, leftFocus = playFocus, firstItemFocus = queueFirstFocus,
                                 )
                                 else -> com.qqmusictv.ui.components.FontGatedLyrics(fontState, fontScale = state.lyricsScale) {
                                 if (panel == "lyrics") LyricsPanel(

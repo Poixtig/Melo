@@ -84,6 +84,7 @@ internal fun PlayerProgressBar(
     visualScale: Float = 1f,
     loading: Boolean = false,
     externalScrubMs: Long? = null,
+    qualityBadge: String? = null,
 ) {
     val smoothProgressMs = progressState.value
     val duration = song.durationMs.takeIf { it > 0 } ?: 1L
@@ -156,6 +157,26 @@ internal fun PlayerProgressBar(
             if (seekBarFocused) formatMs(scrubMs) else formatMs(displayMs),
             style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 12.sp * visualScale, color = if (seekBarFocused || isExternalScrub) Color.White else PlayerSecondaryColor)
         )
+        if (!qualityBadge.isNullOrBlank()) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0x20FFFFFF))
+                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    qualityBadge,
+                    style = TextStyle(
+                        fontFamily = LocalTextStyle.current.fontFamily,
+                        fontSize = 10.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        color = Color(0xD9FFFFFF),
+                    ),
+                    maxLines = 1,
+                )
+            }
+        }
         Text("−" + formatMs((song.durationMs - displayMs).coerceAtLeast(0)), style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 12.sp * visualScale, color = if (isExternalScrub) Color.White else PlayerSecondaryColor))
     }
 }

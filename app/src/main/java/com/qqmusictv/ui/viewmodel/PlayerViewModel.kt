@@ -1926,6 +1926,43 @@ class PlayerViewModel @Inject constructor(
     suspend fun lookupSongIds(songId: String): Pair<String?, String?> =
         repo.getSong(songId).getOrNull()?.let { it.artistId to it.albumId } ?: (null to null)
 
+    suspend fun lookupSongIds(song: com.qqmusictv.data.model.Song): Pair<String?, String?> {
+        var artistId = song.artistId?.takeIf { it.isNotBlank() && !it.startsWith("ne:") }
+        var albumId = song.albumId?.takeIf { it.isNotBlank() && !it.startsWith("ne:") }
+        if (artistId != null && albumId != null) return artistId to albumId
+        if (!song.id.startsWith("ne:")) {
+            repo.getSong(song.id).getOrNull()?.let {
+                if (artistId == null) artistId = it.artistId?.takeIf(String::isNotBlank)
+                if (albumId == null) albumId = it.albumId?.takeIf(String::isNotBlank)
+            }
+        }
+        if (artistId == null || albumId == null) {
+            val query = listOf(song.title, song.artistName).filter { it.isNotBlank() }.joinToString(" ").trim()
+            if (query.isNotBlank()) {
+                repo.search(query, limit = 8).getOrNull()?.let { res ->
+                    val matchedSong = res.songs.firstOrNull {
+                        it.title.equals(song.title, ignoreCase = true)
+                    } ?: res.songs.firstOrNull()
+                    if (artistId == null) {
+                        artistId = matchedSong?.artistId?.takeIf(String::isNotBlank)
+                            ?: res.artists.firstOrNull()?.id?.takeIf(String::isNotBlank)
+                    }
+                    if (albumId == null) {
+                        albumId = matchedSong?.albumId?.takeIf(String::isNotBlank)
+                            ?: res.albums.firstOrNull()?.id?.takeIf(String::isNotBlank)
+                    }
+                }
+            }
+        }
+        if (artistId == null && song.artistName.isNotBlank()) {
+            repo.search(song.artistName, limit = 5).getOrNull()?.let { res ->
+                artistId = res.artists.firstOrNull()?.id?.takeIf(String::isNotBlank)
+                    ?: res.songs.firstOrNull()?.artistId?.takeIf(String::isNotBlank)
+            }
+        }
+        return artistId to albumId
+    }
+
     private var lastAutoSaveMs = 0L
     private var lastProgressPushMs = 0L
 

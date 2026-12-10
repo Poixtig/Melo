@@ -44,11 +44,15 @@ internal fun SongDestinationsPopup(
     val firstFocus = remember { FocusRequester() }
     val english = com.qqmusictv.i18n.AppLanguage.code == "en"
     LaunchedEffect(song.id, visible) {
-        if (visible && (ids.first == null || ids.second == null)) {
+        val needArtist = ids.first.isNullOrBlank() || ids.first?.startsWith("ne:") == true
+        val needAlbum = ids.second.isNullOrBlank() || ids.second?.startsWith("ne:") == true
+        if (visible && (needArtist || needAlbum)) {
             resolving = true
-            val resolved = runCatching { playerVm.lookupSongIds(song.id) }.getOrDefault(null to null)
-            ids = (ids.first ?: resolved.first) to (ids.second ?: resolved.second)
+            val resolved = runCatching { playerVm.lookupSongIds(song) }.getOrDefault(null to null)
+            ids = (if (needArtist) resolved.first else ids.first) to (if (needAlbum) resolved.second else ids.second)
             resolving = false
+            kotlinx.coroutines.delay(40)
+            runCatching { firstFocus.requestFocus() }
         }
     }
     val hasArtist = !ids.first.isNullOrBlank()

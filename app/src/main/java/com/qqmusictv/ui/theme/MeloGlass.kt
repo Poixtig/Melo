@@ -16,7 +16,7 @@ object MeloGlass {
     fun dialogFill(): Brush = if (AppPalette.reduceTransparency) {
         SolidColor(if (AppPalette.isDark) Color(0xFF16171C) else Color(0xFFF6F6F9))
     } else if (AppPalette.isDark) {
-        Brush.verticalGradient(listOf(Color(0xEB22242B), Color(0xF214151A)))
+        Brush.verticalGradient(listOf(Color(0xCC161618), Color(0xD60E0E10)))
     } else {
         Brush.verticalGradient(listOf(Color(0xF5F7F7FA), Color(0xF8ECECF0)))
     }
@@ -37,7 +37,7 @@ object MeloGlass {
 
     // Inner controls inside dialogs/content: solid matte fills (zero glass-on-glass)
     fun buttonUnfocusedFill(): Brush = if (AppPalette.isDark) {
-        SolidColor(Color(0xFF262832))
+        SolidColor(Color(0x24FFFFFF))
     } else {
         SolidColor(Color(0xFFE5E5EC))
     }
@@ -49,7 +49,7 @@ object MeloGlass {
     }
 
     fun buttonFocusedFill(): Brush = if (AppPalette.isDark) {
-        SolidColor(Color(0xFF3C404E))
+        SolidColor(Color(0x38FFFFFF))
     } else {
         SolidColor(Color(0xFF1C1C1E))
     }
@@ -85,7 +85,7 @@ object MeloGlass {
     }
 
     fun rowFocusedFill(): Brush = if (AppPalette.isDark) {
-        SolidColor(Color(0xFF262832))
+        SolidColor(Color(0x28FFFFFF))
     } else {
         SolidColor(Color(0xFFE4E4EB))
     }
@@ -110,13 +110,13 @@ object MeloGlass {
 
     // Active tab pill inside TopNavBar glass capsule: crisp solid fill (zero glass-on-glass)
     fun topNavPillFill(): Brush = if (AppPalette.isDark) {
-        SolidColor(Color(0xFF3A3D4A))
+        SolidColor(Color(0x34FFFFFF))
     } else {
         SolidColor(Color(0xFFFFFFFF))
     }
 
     fun topNavPillRim(): Brush = if (AppPalette.isDark) {
-        SolidColor(Color(0x40FFFFFF))
+        SolidColor(Color(0x48FFFFFF))
     } else {
         SolidColor(Color(0x1F000000))
     }
@@ -129,7 +129,7 @@ object MeloGlass {
         get() = if (AppPalette.reduceTransparency) {
             SolidColor(Color(0xFF1A1C24))
         } else {
-            Brush.verticalGradient(listOf(Color(0xE0242733), Color(0xEC161822)))
+            Brush.verticalGradient(listOf(Color(0xCC161618), Color(0xD80E0E10)))
         }
 
     val toastGlassRim: Brush

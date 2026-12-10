@@ -93,7 +93,7 @@ fun TopNavBar(
     val tabFocus = remember(tabFocusRequesters) { TopNavTab.entries.associateWith {
         tabFocusRequesters[it] ?: localTabFocus.getValue(it)
     } }
-    val visibleTabs = remember { listOf(TopNavTab.NowPlaying, TopNavTab.Browse,
+    val visibleTabs = remember { listOf(TopNavTab.Browse,
         TopNavTab.Library, TopNavTab.Dev, TopNavTab.Search) }
     val shape = RoundedCornerShape(50)
     val tabBounds = remember { mutableStateMapOf<TopNavTab, Rect>() }
@@ -141,22 +141,17 @@ fun TopNavBar(
         val reduceTransparency = com.qqmusictv.ui.theme.AppPalette.reduceTransparency
         val glassCapsuleBg = if (reduceTransparency) {
             androidx.compose.ui.graphics.SolidColor(
-                com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF282A32), Color(0xFF161820))
+                com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFEAEAEF), Color(0xFF18181A))
             )
         } else {
-            Brush.verticalGradient(
-                listOf(
-                    com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xE63A3D48), Color(0xE0262A36)),
-                    com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xF02B2D36), Color(0xEE161922))
-                )
+            androidx.compose.ui.graphics.SolidColor(
+                com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xA8F2F2F7), Color(0x5A000000))
             )
         }
         val glassCapsuleRim = if (reduceTransparency) {
             androidx.compose.ui.graphics.SolidColor(Color(0x38FFFFFF))
         } else {
-            Brush.verticalGradient(
-                listOf(Color(0x4DFFFFFF), Color(0x14FFFFFF))
-            )
+            androidx.compose.ui.graphics.SolidColor(Color(0x28FFFFFF))
         }
         Box(Modifier.testTag("topNavCapsule")
             .clip(shape)

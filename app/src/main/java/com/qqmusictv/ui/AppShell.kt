@@ -209,7 +209,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     // On Now Playing the tab bar rides the player chrome: visible on entry and on wake,
     // auto-hidden together with the transport controls after the idle timeout.
     val playerChromeVisible by navVm.playerChromeVisible.collectAsState()
-    val tabBarVisible = !isOnNowPlaying || playerChromeVisible
+    val tabBarVisible = !isOnNowPlaying
     val destinationTab = returnState.owner(currentEntry)
     // Once the route reaches the tab the pill already moved to, the route owns the pill again.
     LaunchedEffect(destinationTab) { if (pendingTab == destinationTab) pendingTab = null }
@@ -290,12 +290,10 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
     // The player layer is drawn ABOVE the NavHost: those pages paint no backdrop of their own
     // (they share the shell colour), so a layer underneath would bleed through them. 1 = home,
     // 0 = parked a full width to the left.
-    val playerSlide = remember { androidx.compose.animation.core.Animatable(if (isOnNowPlaying) 1f else 0f) }
-    // Under a detail page: the page crossfades in over this layer, so it fades out with it.
-    val playerAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
-    // NavHost offset in widths: the incoming page slides in from the right as the player slides
-    // out left, and back out again as the player slides home.
-    val navShift = remember { androidx.compose.animation.core.Animatable(if (isOnNowPlaying) 1f else 0f) }
+    val playerSlide = remember { androidx.compose.animation.core.Animatable(1f) }
+    // Standalone fullscreen player layer: pure GPU alpha fade (no dual-layer horizontal slide stutter).
+    val playerAlpha = remember { androidx.compose.animation.core.Animatable(if (isOnNowPlaying) 1f else 0f) }
+    val navShift = remember { androidx.compose.animation.core.Animatable(0f) }
     val playerTransition = tween<Float>(
         durationMillis = if (uiMotion.enabled) BrowsingPageMotion.tabSlideMs else 0,
         easing = BrowsingPageMotion.pageEasing,
@@ -314,40 +312,22 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
             launch { playerSlide.animateTo(target, playerTransition) }
             Unit
         }
+        val fadeMs = if (uiMotion.enabled) 180 else 0
         if (to == Screen.NowPlaying.route) {
             playerLayerMounted = true
             if (from != Screen.NowPlaying.route) {
-                val fromTab = from in tabRoots
-                playerEntryReplay = fromTab
-                if (fromTab) {
-                    // The tab page is carried out by the push snapshot, so the player's own slide
-                    // is what the user reads as the incoming page.
-                    playerAlpha.snapTo(1f)
-                    playerSlide.snapTo(0f)
-                    navShift.snapTo(0f)
-                    slideTo(1f)
-                } else {
-                    // Back from a detail: it crossfades out of the way while this page fades in.
-                    playerSlide.snapTo(1f)
-                    playerAlpha.animateTo(1f, tween(playerCrossfadeMs))
-                    kotlinx.coroutines.delay((playerCrossfadeMs + 20).toLong())
-                    navShift.snapTo(1f)
-                }
+                playerEntryReplay = from in tabRoots
+                playerSlide.snapTo(1f)
+                navShift.snapTo(0f)
+                playerAlpha.animateTo(1f, tween(fadeMs, easing = BrowsingPageMotion.pageEasing))
             }
         } else if (from == Screen.NowPlaying.route) {
-            if (to in tabRoots) {
-                slideTo(0f)
-            } else {
-                // A detail crossfades in: fade this page out, then park it behind the detail.
-                navShift.snapTo(0f)
-                playerAlpha.animateTo(0f, tween(playerCrossfadeMs))
-                playerSlide.snapTo(0f)
-            }
-        } else {
-            // Neither side is the player: leave it parked. Snapping also repairs an exit that a
-            // second rapid keypress cancelled halfway.
+            navShift.snapTo(0f)
+            playerAlpha.animateTo(0f, tween(fadeMs, easing = BrowsingPageMotion.pageEasing))
             playerSlide.snapTo(0f)
-            playerAlpha.snapTo(1f)
+        } else {
+            playerSlide.snapTo(0f)
+            playerAlpha.snapTo(0f)
             navShift.snapTo(0f)
         }
         previousRoute = to
@@ -488,7 +468,7 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                 // nothing is recorded. Mirrors the player layer below the page it belongs to.
                 .drawWithContent {
                     if (tabLayerAlpha.value > 0.005f &&
-                        (activeTabRoot != null || playerSlide.value < 0.999f)) drawContent()
+                        (activeTabRoot != null || playerAlpha.value < 0.995f)) drawContent()
                 }
                 .focusRequester(tabContentFocus)
                 .contentFocusExitPolicy(isOnNowPlaying, browsingRoot,
@@ -746,8 +726,10 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationX = (playerSlide.value - 1f) * size.width
                         alpha = playerAlpha.value
+                    }
+                    .drawWithContent {
+                        if (playerAlpha.value > 0.005f) drawContent()
                     }
                     // canFocus=false also removes the whole subtree from focus search, so a parked
                     // player can never steal the cursor from the page the user is on.
@@ -885,19 +867,55 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
                 isPlaying = playerState.isPlaying,
                 beatAnalyzer = playerVm.beatAnalyzer,
                 onSelect = { tab ->
-                    // Focus can move again before the next composition. Read the live
-                    // destination so rapid arrows never select against a stale route.
                     val activeRoute = navController.currentDestination?.route
                     if (returnState.contentFocusHandoff) return@TopNavBar
-                    // The pill leaves with the keypress; the page swap follows a frame later.
-                    // Selecting the tab the route is already on cancels a still-pending move.
                     pendingTab = if (activeRoute == tab.route) null else tab
-                    // Instant switch: the page is already composed in the shell's tab layer, so
-                    // only the pill animates. No PixelCopy, no slide overlay, no rebuild.
                     selectedTab = tab
                     returnState.selectTab(tab)
                 },
             )
+        }
+        // Sleek floating mini-entry pill on browsing tabs when a track is loaded, to jump into standalone fullscreen NowPlaying
+        val miniSong = playerState.currentSong
+        if (tabBarVisible && miniSong != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 20.dp, end = 32.dp)
+            ) {
+                com.qqmusictv.ui.components.TouchSurface(
+                    onClick = { navVm.navigateToNowPlaying() },
+                    shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(50)),
+                    colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+                        containerColor = androidx.compose.ui.graphics.Color(0x5A000000),
+                        focusedContainerColor = androidx.compose.ui.graphics.Color(0x40FFFFFF),
+                    ),
+                    scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                    border = androidx.tv.material3.ClickableSurfaceDefaults.border(
+                        border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0x28FFFFFF))),
+                        focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.5.dp, androidx.compose.ui.graphics.Color(0x88FFFFFF))),
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        com.qqmusictv.ui.components.Icon(
+                            com.qqmusictv.ui.components.Glyph.PLAY,
+                            size = 13.dp,
+                            color = androidx.compose.ui.graphics.Color.White,
+                        )
+                        androidx.compose.material3.Text(
+                            miniSong.title.take(12),
+                            color = androidx.compose.ui.graphics.Color.White,
+                            fontSize = 12.5.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
 
     }

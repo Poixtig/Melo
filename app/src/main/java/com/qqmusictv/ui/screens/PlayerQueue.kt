@@ -21,6 +21,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 
@@ -38,12 +39,17 @@ internal fun QueuePanel(
     onSelectUserQueue: (Int) -> Unit = {},
     onMove: (from: Int, to: Int) -> Unit = { _, _ -> },
     leftFocus: androidx.compose.ui.focus.FocusRequester? = null,
+    firstItemFocus: FocusRequester = remember { FocusRequester() },
 ) {
     val listState = rememberLazyListState()
     var movingIndex by remember { mutableStateOf<Int?>(null) }
     var lastNavKeyMs by remember { mutableLongStateOf(0L) }
 
-    // Always scroll to top (current song) when index changes or userQueue gains items
+    // Auto-focus first selectable queue row on open so D-pad immediately navigates & selects songs
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(60)
+        runCatching { firstItemFocus.requestFocus() }
+    }
     LaunchedEffect(currentIndex, userQueue.size) {
         listState.animateScrollToItem(0)
     }
@@ -78,7 +84,8 @@ internal fun QueuePanel(
                         colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x18FFFFFF), focusedContainerColor = Color(0x2CFFFFFF)),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
                         modifier = Modifier.fillMaxWidth().animateItem().let { m ->
-                            if (leftFocus != null) m.focusProperties { left = leftFocus } else m
+                            val fm = if (idx == 0) m.focusRequester(firstItemFocus) else m
+                            if (leftFocus != null) fm.focusProperties { left = leftFocus } else fm
                         },
                     ) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -131,7 +138,8 @@ internal fun QueuePanel(
                     ),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
                     modifier = Modifier.fillMaxWidth().animateItem().then(movingMod).let { m ->
-                        if (leftFocus != null) m.focusProperties { left = leftFocus } else m
+                        val fm = if (userQueue.isEmpty() && rel == 0) m.focusRequester(firstItemFocus) else m
+                        if (leftFocus != null) fm.focusProperties { left = leftFocus } else fm
                     },
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

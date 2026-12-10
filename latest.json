@@ -1,8 +1,8 @@
 {
-  "versionName": "0.3.9",
-  "versionCode": 21,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.9/Melo-v0.3.9-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.3.9/Melo-v0.3.9-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.3.9",
-  "notes": "Melo v0.3.9（多国内镜像并发竞速 OTA 升级）：\n1. 扩展至 13 个国内 GitHub 加速镜像节点 + jsDelivr CDN，检查更新改为首个胜出即取消其余协程，大幅缩短检查耗时；\n2. APK 下载新增 Range 并发探针测速择优与断流自动顺延切换，并保持严格官方域名白名单与证书签名校验。"
+  "versionName": "0.4.0",
+  "versionCode": 22,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.0/Melo-v0.4.0-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.0/Melo-v0.4.0-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.0",
+  "notes": "Melo v0.4.0（独立全屏播放页 + Apple Music 排版 + 纯沉浸手势 + 焦点与返回卡顿修复）：\n1. 将「正在播放」剥离为独立全屏页面（彻底移除播放页顶栏），返回键先关待播列表否则直接退回浏览页；改为 180ms 纯 GPU 淡入淡出，消除退出播放页卡顿；\n2. 歌名与歌手区净化为简洁双行排版，音质标识（Hi-Res/SQ/HQ）移至进度条下方两时间码正中央；\n3. 沉浸态双击左/右键静默切歌不唤醒控栏，长按快进仅显示单条极简进度条并在松手后自动淡出；\n4. 顶栏与弹窗改为无蓝偏高透中性玻璃；修复待播列表无法获焦选歌与双源「前往艺人/前往专辑」置灰问题。"
 }
