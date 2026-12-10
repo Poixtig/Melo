@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.4",
-  "versionCode": 26,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.4/Melo-v0.4.4-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.4/Melo-v0.4.4-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.4",
-  "notes": "Melo v0.4.4（修复控栏态四方向导航被禁 & 沉浸态确认键直接暂停/播放）：\n1. 修复控栏显示态（图1）上下左右键被父层误禁的问题：移除 PlayerLayer 父级方向键拦截，控栏显示时可正常上下左右移动光标到收藏、上一首、暂停、下一首、循环、进度条、歌名/艺人专辑、待播按钮与歌词选项（隐形顶栏仍保持 canFocus=false 严格隔离）；\n2. 修复全沉浸播放态（图2）按确认键无法暂停/播放的问题：全沉浸态下按 OK/确认键可直接切换暂停/播放，左右键仍保持纯沉浸双击切歌与长按拉进度条，上下键唤醒控栏。"
+  "versionName": "0.4.5",
+  "versionCode": 27,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.5/Melo-v0.4.5-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.5/Melo-v0.4.5-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.5",
+  "notes": "Melo v0.4.5（沉浸暂停提示 + 控栏上下死边界 + 待播关闭焦点直落播放键 + 弹窗即时高亮首项）：\n1. 全沉浸播放时按 OK/暂停键暂停后，自动平滑淡入显示中心「播放/暂停」按钮与带时长的进度条，一眼区分已暂停与卡顿；恢复播放后自动淡出回全沉浸；\n2. 锁死播放控栏上下边界：「待播 / 歌名 / 歌词」设为顶（按上不越界），底部「收藏 / 上一首 / 暂停 / 下一首 / 循环」设为底（按下不越界）；\n3. 修复待播列表按菜单键切回歌词全沉浸时失焦导致方向键失灵的问题，收起待播后焦点直落中心播放/暂停键；\n4. 修复「歌词选项」与「前往艺人/前往专辑」玻璃弹窗打开时首项未自动框选高亮的问题，把首次聚焦移入 Dialog 窗口内并在窗口就绪后立即高亮首项。"
 }

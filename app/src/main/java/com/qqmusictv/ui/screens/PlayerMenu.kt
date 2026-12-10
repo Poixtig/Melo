@@ -65,13 +65,11 @@ internal fun SongDestinationsPopup(
     }
     val hasArtist = !ids.first.isNullOrBlank()
     val hasAlbum = !ids.second.isNullOrBlank()
-    LaunchedEffect(visible, hasArtist, hasAlbum) {
-        if (visible) {
+    PlayerBubbleMenu(visibility, onDismiss, initialFocus = firstFocus, focusAvailable = true) {
+        LaunchedEffect(hasArtist, hasAlbum, resolving) {
             withFrameNanos { }
             runCatching { firstFocus.requestFocus() }
         }
-    }
-    PlayerBubbleMenu(visibility, onDismiss, initialFocus = firstFocus, focusAvailable = true) {
         if (resolving) {
             Text(
                 tr(R.string.msg_282),

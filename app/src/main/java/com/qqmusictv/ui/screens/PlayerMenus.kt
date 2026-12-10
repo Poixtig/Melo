@@ -31,12 +31,6 @@ internal fun PlayerBubbleMenu(
 ) {
     if (!visibility.targetState) return
     val shape = RoundedCornerShape(22.dp)
-    LaunchedEffect(focusAvailable) {
-        if (focusAvailable && initialFocus != null) {
-            kotlinx.coroutines.delay(40)
-            runCatching { initialFocus.requestFocus() }
-        }
-    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -45,6 +39,14 @@ internal fun PlayerBubbleMenu(
             usePlatformDefaultWidth = false,
         ),
     ) {
+        LaunchedEffect(focusAvailable, initialFocus) {
+            if (focusAvailable && initialFocus != null) {
+                withFrameNanos { }
+                runCatching { initialFocus.requestFocus() }
+                kotlinx.coroutines.delay(80)
+                runCatching { initialFocus.requestFocus() }
+            }
+        }
         Box(modifier = Modifier.padding(24.dp)) {
             Column(
                 modifier = Modifier

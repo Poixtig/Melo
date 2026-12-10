@@ -143,8 +143,9 @@ fun NowPlayingScreen(
     var showLyricsMenu by remember { mutableStateOf(false) }
     var lyricsHidden by rememberSaveable { mutableStateOf(false) }
     val uiMotion = LocalUiMotion.current
+    val pausedInImmersive = !chromeVisible && !state.isPlaying && !state.isLoading && song != null
     val chromeAlpha by animateFloatAsState(if (chromeVisible) 1f else 0f, tween(playerMotionDuration(uiMotion.enabled)), label = "playerChrome")
-    val idle by animateFloatAsState(if (chromeVisible) 0f else 1f, tween(playerMotionDuration(uiMotion.enabled)), label = "playerIdle")
+    val idle by animateFloatAsState(if (chromeVisible || pausedInImmersive) 0f else 1f, tween(playerMotionDuration(uiMotion.enabled)), label = "playerIdle")
 
     DisposableEffect(active) {
         if (!active) return@DisposableEffect onDispose {}
@@ -166,7 +167,8 @@ fun NowPlayingScreen(
             showLyricsMenu = false
             chromeVisible = false
             navVm.setPlayerChromeVisible(false)
-            runCatching { immersiveFocus.requestFocus() }
+            withFrameNanos { }
+            runCatching { playFocus.requestFocus() }
         }
     }
     LaunchedEffect(showQueue) {
@@ -177,7 +179,8 @@ fun NowPlayingScreen(
     }
     LaunchedEffect(active, chromeVisible) {
         if (active && !chromeVisible && !showQueue && !showSongDestinations && !showLyricsMenu) {
-            runCatching { immersiveFocus.requestFocus() }
+            withFrameNanos { }
+            runCatching { playFocus.requestFocus() }
         }
     }
     val tabsFocused by navVm.tabsFocused.collectAsState()
@@ -207,9 +210,14 @@ fun NowPlayingScreen(
     var pulseJob by remember { mutableStateOf<Job?>(null) }
     val queueFirstFocus = remember { FocusRequester() }
     val seekBarAlpha by animateFloatAsState(
-        targetValue = if (chromeVisible || immersiveSeekVisible) 1f else 0f,
+        targetValue = if (chromeVisible || immersiveSeekVisible || pausedInImmersive) 1f else 0f,
         animationSpec = tween(if (uiMotion.enabled) 220 else 0),
         label = "playerSeekBarAlpha",
+    )
+    val playPauseAlpha by animateFloatAsState(
+        targetValue = if (chromeVisible || pausedInImmersive) 1f else 0f,
+        animationSpec = tween(if (uiMotion.enabled) 220 else 0),
+        label = "playerPlayPauseAlpha",
     )
 
     DisposableEffect(active, song?.id) {
@@ -459,7 +467,7 @@ fun NowPlayingScreen(
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth().heightIn(min = metadataHeight).graphicsLayer { alpha = contentAlpha }, verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(36.dp)) {
+                            Box(Modifier.size(36.dp).focusProperties { up = FocusRequester.Cancel; left = FocusRequester.Cancel }) {
                                 FadeVisibility(chromeVisible, durationMs = PlayerMotionDurationMs) { PlayerAccessoryButton(Glyph.QUEUE, if (showQueue) tr(R.string.msg_141) else tr(R.string.msg_280), showQueue,
                                     visualScale = UnderCoverVisualScale) {
                                     navVm.toggleQueueAndImmersive()
@@ -469,7 +477,7 @@ fun NowPlayingScreen(
                                 SongInfoFocusSurface(
                                     onClick = { if (state.stationLaunch == null) showSongDestinations = !showSongDestinations },
                                     chromeAlpha = chromeAlpha,
-                                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr(R.string.msg_281, song.title, song.artistName) },
+                                    modifier = Modifier.fillMaxWidth().focusProperties { up = FocusRequester.Cancel }.semantics { contentDescription = tr(R.string.msg_281, song.title, song.artistName) },
                                 ) {
                                     FadeThrough(song, Modifier.fillMaxWidth(), contentKey = { it.id }) { song ->
                                         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -494,7 +502,7 @@ fun NowPlayingScreen(
                                     onAlbumClick = { showSongDestinations = false; onAlbumClick(it) },
                                 )
                             }
-                            Box(Modifier.size(36.dp)) {
+                            Box(Modifier.size(36.dp).focusProperties { up = FocusRequester.Cancel }) {
                                 FadeVisibility(chromeVisible, durationMs = PlayerMotionDurationMs) {
                                     LyricsOptionsButton(lyricsHidden,showLyricsMenu,{showLyricsMenu=it},
                                         onToggleLyrics={lyricsHidden=!lyricsHidden;navVm.closeQueuePanel()},
@@ -519,19 +527,28 @@ fun NowPlayingScreen(
                             }
                             Spacer(Modifier.height(12.dp))
                             Row(
-                                Modifier.fillMaxWidth().graphicsLayer { alpha = chromeAlpha * contentAlpha },
+                                Modifier.fillMaxWidth(),
                                 Arrangement.SpaceBetween,
                                 Alignment.CenterVertically,
                             ) {
-                                PlayerFavoriteButton(enabled=state.stationLaunch==null,visualScale=UnderCoverVisualScale) {playerVm.addToLibrary(song)}
-                                TransportButton(TransportIcon.Prev, playerVm::prev, visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor, pulsing = pulseTransport == TransportIcon.Prev)
+                                Box(Modifier.graphicsLayer { alpha = chromeAlpha * contentAlpha }.focusProperties { down = FocusRequester.Cancel; left = FocusRequester.Cancel }) {
+                                    PlayerFavoriteButton(enabled=state.stationLaunch==null,visualScale=UnderCoverVisualScale) {playerVm.addToLibrary(song)}
+                                }
+                                Box(Modifier.graphicsLayer { alpha = chromeAlpha * contentAlpha }.focusProperties { down = FocusRequester.Cancel }) {
+                                    TransportButton(TransportIcon.Prev, playerVm::prev, visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor, pulsing = pulseTransport == TransportIcon.Prev)
+                                }
                                 TransportButton(if (state.isPlaying) TransportIcon.Pause else TransportIcon.Play,
                                     playerVm::togglePlayPause, large = true, loading = state.isLoading && !state.isPlaying,
                                     active = state.isPlaying,
-                                    modifier = Modifier.focusRequester(playFocus), visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor)
-                                TransportButton(TransportIcon.Next, playerVm::next, visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor, pulsing = pulseTransport == TransportIcon.Next)
-                                PlaybackOrderButton(state.playbackOrder(),visualScale=UnderCoverVisualScale,
-                                    onClick=playerVm::cyclePlaybackOrder)
+                                    modifier = Modifier.focusRequester(playFocus).focusProperties { down = FocusRequester.Cancel }.graphicsLayer { alpha = playPauseAlpha * contentAlpha },
+                                    visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor)
+                                Box(Modifier.graphicsLayer { alpha = chromeAlpha * contentAlpha }.focusProperties { down = FocusRequester.Cancel }) {
+                                    TransportButton(TransportIcon.Next, playerVm::next, visualScale = UnderCoverVisualScale, inactiveColor = PlayerControlInactiveColor, pulsing = pulseTransport == TransportIcon.Next)
+                                }
+                                Box(Modifier.graphicsLayer { alpha = chromeAlpha * contentAlpha }.focusProperties { down = FocusRequester.Cancel }) {
+                                    PlaybackOrderButton(state.playbackOrder(),visualScale=UnderCoverVisualScale,
+                                        onClick=playerVm::cyclePlaybackOrder)
+                                }
                             }
                         }
                     }
