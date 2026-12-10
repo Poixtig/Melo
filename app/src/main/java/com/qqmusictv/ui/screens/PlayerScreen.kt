@@ -92,6 +92,7 @@ fun NowPlayingScreen(
     // 焦点相关声明前移：entryReplay effect 结束时需要调用 focusScope.enter()。
     val playFocus = remember { FocusRequester() }
     val fullPlayFocus = remember { FocusRequester() }
+    val immersiveFocus = remember { FocusRequester() }
     // 声明式焦点 scope："进入某模式" → scope 自动在控件就绪后把焦点打到对应默认位置。
     val focusScope = remember { PlayerFocusScope() }
     val scope = rememberCoroutineScope()
@@ -203,7 +204,6 @@ fun NowPlayingScreen(
     var pulseTransport by remember { mutableStateOf<TransportIcon?>(null) }
     var pulseJob by remember { mutableStateOf<Job?>(null) }
     val queueFirstFocus = remember { FocusRequester() }
-    val immersiveFocus = remember { FocusRequester() }
     val seekBarAlpha by animateFloatAsState(
         targetValue = if (chromeVisible || immersiveSeekVisible) 1f else 0f,
         animationSpec = tween(if (uiMotion.enabled) 220 else 0),
