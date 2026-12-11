@@ -41,15 +41,16 @@ internal fun ConfirmationDialog(
     onConfirm: () -> Unit,
     confirmColor: Color = AppPalette.accent,
     focusConfirm: Boolean = false,
+    width: androidx.compose.ui.unit.Dp = 520.dp,
 ) {
     val initialFocus = remember { FocusRequester() }
     val dialogShape = RoundedCornerShape(24.dp)
-    val isDanger = confirmColor == AppPalette.accent || confirmColor == Color(0xFFB22222)
+    val isDanger = confirmColor == AppPalette.accent
     MotionDialog(onDismissRequest = onDismiss) {
         val msgScroll = rememberScrollState()
         val scope = rememberCoroutineScope()
         Column(
-            Modifier.menuInitialFocus(initialFocus).width(520.dp).testTag("confirmationDialog")
+            Modifier.menuInitialFocus(initialFocus).width(width).testTag("confirmationDialog")
                 .clip(dialogShape)
                 .background(MeloGlass.dialogFill(), dialogShape)
                 .border(1.dp, MeloGlass.dialogRim(), dialogShape)
@@ -114,7 +115,7 @@ internal fun ConfirmationDialog(
 
 @Composable
 internal fun ExitAppDialog(onDismiss: () -> Unit, onExit: () -> Unit) {
-    ConfirmationDialog(tr(R.string.msg_299), tr(R.string.msg_231), tr(R.string.msg_300), onDismiss, onExit, AppPalette.accent, focusConfirm = true)
+    ConfirmationDialog(tr(R.string.msg_299), tr(R.string.msg_231), tr(R.string.msg_300), onDismiss, onExit, AppPalette.accent, focusConfirm = true, width = 420.dp)
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

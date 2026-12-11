@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.9",
-  "versionCode": 31,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.9/Melo-v0.4.9-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.9/Melo-v0.4.9-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.9",
-  "notes": "Melo v0.4.9（播放状态模型解耦 + 全量冗余导入精简）：\n1. 科学解耦：将 RepeatMode、NowPlayingBackground 与 PlayerState 从 PlayerViewModel 抽离为独立的 PlayerState.kt 模块；\n2. 代码精简：全量核查并清理 Melo 各页面与 ViewModel 中的冗余无效导入，保持前后端与 UI 严格对应。"
+  "versionName": "0.4.10",
+  "versionCode": 32,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.10/Melo-v0.4.10-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.10/Melo-v0.4.10-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.10",
+  "notes": "Melo v0.4.10（系统 UI 内部统一 + 诊断日志中心 + 配色去红）：\n1. 新增诊断日志中心：支持 TV 端直接查看并按「全部 / 告警与错误」筛选网络与运行日志，并一键跳转「生成 / 扫码导出诊断包」；\n2. 退出确认弹窗收紧为轻盈紧凑的 420dp 液态玻璃卡片，与整机极简音乐气质更协调；\n3. 配色去红：将系统错误色由刺眼红替换为柔和琥珀金（#F59E0B），保持纯粹的霜白/黑曜石液态玻璃观感。"
 }

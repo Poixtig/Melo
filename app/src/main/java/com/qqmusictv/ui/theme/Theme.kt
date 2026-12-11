@@ -24,7 +24,7 @@ fun QQMusicTvTheme(content: @Composable () -> Unit) {
             surface          = SurfaceDark,
             onSurface        = OnSurface,
             onSurfaceVariant = SubtleGray,
-            error            = Color(0xFFFF453A),
+            error            = Color(0xFFF59E0B),
         ),
         content = content,
     )

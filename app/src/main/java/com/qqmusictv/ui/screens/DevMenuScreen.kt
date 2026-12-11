@@ -70,6 +70,7 @@ fun DevMenuScreen(
     var confirmReset by remember { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
     var showDebugLogsQr by remember { mutableStateOf(false) }
+    var showDiagnosticsCenter by remember { mutableStateOf(false) }
     var showNeteaseQr by remember { mutableStateOf(false) }
     val activeSource by com.qqmusictv.data.netease.NeteaseEngine.activeSourceFlow.collectAsState()
     var showQQNativeQr by remember { mutableStateOf(false) }
@@ -272,32 +273,12 @@ fun DevMenuScreen(
                     }
                     SettingDivider()
                     ActionSettingRow(
-                        tx("扫码导出诊断报告", "Export diagnostic report via QR"),
+                        tx("诊断日志（查找与导出）", "Diagnostics & log export"),
                         if (exportingLogs) tx("正在打包完整诊断报告与 logcat…", "Packaging full diagnostics and logcat…")
-                        else tx("打包设备状态、双源配置、崩溃堆栈、网络日志与 logcat（melo_debug_*.zip）", "Zip bundle of device state, crashes, network logs, app logs & logcat"),
-                        trailing = if (exportingLogs) tx("打包中…", "Packing…") else tx("生成二维码", "Show QR"),
-                        enabled = !exportingLogs,
+                        else tx("查看并筛选实时运行/网络日志，支持一键打包扫码导出（melo_debug_*.zip）", "Inspect & filter runtime logs or export diagnostic bundle via QR"),
+                        trailing = tx("打开", "Open"),
                     ) {
-                        if (exportingLogs) return@ActionSettingRow
-                        exportingLogs = true
-                        devScope.launch {
-                            val url = runCatching {
-                                kotlinx.coroutines.withTimeoutOrNull(8_000L) { vm.buildDebugLogs() }.orEmpty()
-                            }.getOrDefault("")
-                            exportingLogs = false
-                            if (url.isBlank()) {
-                                android.widget.Toast.makeText(
-                                    ctx,
-                                    tx("诊断报告打包失败，请确认局域网服务已开启", "Failed to build diagnostic bundle; check LAN server"),
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                debugLogsTitle = tx("诊断报告", "Diagnostic report")
-                                debugLogsSubtitle = tx("手机扫码下载完整诊断日志包（melo_debug_*.zip）", "Scan with phone to download melo_debug_*.zip")
-                                debugLogsUrl = url
-                                showDebugLogsQr = true
-                            }
-                        }
+                        showDiagnosticsCenter = true
                     }
                     SettingDivider()
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -381,6 +362,37 @@ fun DevMenuScreen(
                 vm.logout()
                 onDataRefresh()
             },
+        )
+    }
+
+    if (showDiagnosticsCenter) {
+        MeloDiagnosticsDialog(
+            english = english,
+            exportingLogs = exportingLogs,
+            onTriggerExport = {
+                if (exportingLogs) return@MeloDiagnosticsDialog
+                exportingLogs = true
+                devScope.launch {
+                    val url = runCatching {
+                        kotlinx.coroutines.withTimeoutOrNull(8_000L) { vm.buildDebugLogs() }.orEmpty()
+                    }.getOrDefault("")
+                    exportingLogs = false
+                    if (url.isBlank()) {
+                        android.widget.Toast.makeText(
+                            ctx,
+                            tx("诊断报告打包失败，请确认局域网服务已开启", "Failed to build diagnostic bundle; check LAN server"),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        showDiagnosticsCenter = false
+                        debugLogsTitle = tx("诊断报告", "Diagnostic report")
+                        debugLogsSubtitle = tx("手机扫码下载完整诊断日志包（melo_debug_*.zip）", "Scan with phone to download melo_debug_*.zip")
+                        debugLogsUrl = url
+                        showDebugLogsQr = true
+                    }
+                }
+            },
+            onDismiss = { showDiagnosticsCenter = false },
         )
     }
 
