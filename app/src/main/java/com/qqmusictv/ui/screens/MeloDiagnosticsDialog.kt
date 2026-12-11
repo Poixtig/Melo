@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -193,7 +194,7 @@ private fun MeloDiagPill(
                 } else false
             }
             .background(bg, RoundedCornerShape(999.dp))
-            .border(1.dp, if (focused) AppPalette.accent else MeloGlass.cardRim(), RoundedCornerShape(999.dp))
+            .border(1.dp, if (focused) SolidColor(AppPalette.accent) else MeloGlass.cardRim(), RoundedCornerShape(999.dp))
             .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
