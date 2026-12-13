@@ -113,12 +113,6 @@ data class SearchResponse(
 )
 
 @JsonClass(generateAdapter = true)
-
-@JsonClass(generateAdapter = true)
-
-@JsonClass(generateAdapter = true)
-
-@JsonClass(generateAdapter = true)
 data class StationStreamResponse(
     val liveStreamUrl: String? = null,
     val drmKeyUri:     String? = null,
@@ -141,8 +135,6 @@ data class LibraryAlbumsResponse(val albums: List<AlbumDto> = emptyList())
 data class LibraryPlaylistsResponse(val playlists: List<PlaylistDto> = emptyList())
 
 @JsonClass(generateAdapter = true)
-
-@JsonClass(generateAdapter = true)
 data class LyricWord(val startMs: Long, val endMs: Long, val text: String)
 
 @JsonClass(generateAdapter = true)
@@ -163,13 +155,7 @@ data class LyricLine(
 )
 
 @JsonClass(generateAdapter = true)
-
-@JsonClass(generateAdapter = true)
-
-@JsonClass(generateAdapter = true)
 data class GenreDto(val id: String, val name: String)
-
-@JsonClass(generateAdapter = true)
 
 @JsonClass(generateAdapter = true)
 data class HomeSection(
@@ -187,8 +173,6 @@ data class HomeResponse(val sections: List<HomeSection> = emptyList())
 
 @JsonClass(generateAdapter = true)
 data class CategorySectionDto(val title: String, val items: List<CuratorDto> = emptyList())
-
-@JsonClass(generateAdapter = true)
 
 @JsonClass(generateAdapter = true)
 data class MultiRoomDto(

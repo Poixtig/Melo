@@ -35,6 +35,7 @@ import com.qqmusictv.data.ServerPreferences
 import com.qqmusictv.media.InAppWebServer
 import com.qqmusictv.data.model.Album
 import com.qqmusictv.data.model.Song
+import com.qqmusictv.data.qq.QQStreamGateway
 import com.qqmusictv.data.repository.MusicRepository
 import com.qqmusictv.ui.background.unifiedFluidQuality
 import com.qqmusictv.ui.background.FluidQuality

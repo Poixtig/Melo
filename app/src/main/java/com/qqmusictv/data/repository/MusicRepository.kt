@@ -12,6 +12,7 @@ import com.qqmusictv.data.qq.QQBrowseSource
 import com.qqmusictv.data.qq.QQCookieStore
 import com.qqmusictv.data.qq.QQLyricsSource
 import com.qqmusictv.data.qq.QQMusicDataSource
+import com.qqmusictv.data.qq.QQStreamGateway
 import com.qqmusictv.data.network.*
 import javax.inject.Inject
 import javax.inject.Singleton
