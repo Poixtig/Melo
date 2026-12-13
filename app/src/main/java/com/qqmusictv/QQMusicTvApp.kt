@@ -76,6 +76,13 @@ class QQMusicTvApp : Application(), ImageLoaderFactory {
         com.qqmusictv.i18n.AppLanguage.configurationChanged(newConfig)
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN) {
+            runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
+        }
+    }
+
     /** Start main-app work only after the current window passes the size gate. */
     private var servicesStarted = false
     @Synchronized fun startMainServices() {

@@ -249,7 +249,6 @@ internal fun rememberSmoothProgressMs(reportedMs: Long, isPlaying: Boolean, enab
 /** How many lines of already-sung context stay above the active line after a scroll. */
 private const val LYRIC_LEAD_LINES = 1
 /** Scroll once the active line gets this close to the bottom of the viewport. */
-private const val LYRIC_BOTTOM_MARGIN_PX = 40
 
 private const val GAP_THRESHOLD_MS = 4000L
 private const val LINE_END_GRACE_MS = 250L

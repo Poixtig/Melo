@@ -43,7 +43,6 @@ class HomeViewModel @Inject constructor(
     // personalized recommendations actually loaded — only THOSE are worth caching / worth replacing
     // a cached good feed with. the recommendations API 500s in bad streaks (all retries can fail),
     // and without this a cold start in one of those windows dropped Home to 3 chart rows.
-    private val FALLBACK_MAX = 4
     private var loadJob: Job? = null
 
     // Personalization loaded ⇔ /me/recommendations succeeded. Its signature shelves carry the

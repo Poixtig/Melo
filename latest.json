@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.10",
-  "versionCode": 32,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.10/Melo-v0.4.10-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.10/Melo-v0.4.10-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.10",
-  "notes": "Melo v0.4.10（系统 UI 内部统一 + 诊断日志中心 + 配色去红）：\n1. 新增诊断日志中心：支持 TV 端直接查看并按「全部 / 告警与错误」筛选网络与运行日志，并一键跳转「生成 / 扫码导出诊断包」；\n2. 退出确认弹窗收紧为轻盈紧凑的 420dp 液态玻璃卡片，与整机极简音乐气质更协调；\n3. 配色去红：将系统错误色由刺眼红替换为柔和琥珀金（#F59E0B），保持纯粹的霜白/黑曜石液态玻璃观感。"
+  "versionName": "0.4.11",
+  "versionCode": 33,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.11/Melo-v0.4.11-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.11/Melo-v0.4.11-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.11",
+  "notes": "Melo v0.4.11（全仓稳定性核查修复与冗余代码精简）：\n1. OTA 更新与网络服务修复：合并更新器重复 OkHttpClient 实例节省线程与连接池开销，修复未知文件大小时进度条秒跳 100% 及取消下载不中断的问题；修复内置 Web 服务 SSE/日志流在客户端断开或服务关闭后的线程泄漏；为自定义代理地址增加安全解析防护；\n2. 内存与并发加固：新增 Application.onTrimMemory 保护在低内存/后台时自动释放图片内存缓存；消除播放器淡入淡出与恢复播放中的可变非空断言，将曲库排序与字体下载状态改为原子 update；\n3. 冗余代码清理：删除 7 个零引用历史残留源码文件及一批未使用 DTO、常量与导入。"
 }

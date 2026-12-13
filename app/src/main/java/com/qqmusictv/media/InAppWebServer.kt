@@ -412,7 +412,11 @@ class InAppWebServer @Inject constructor(
             for (l in backlog) { out.write("${l}\n".toByteArray()) }
             out.write("===== LIVE =====\n".toByteArray()); out.flush()
             eventClients.add(out)
-            try { while (!socket.isClosed) Thread.sleep(500) } catch (_: Exception) {}
+            try {
+                while (running && !socket.isClosed && eventClients.contains(out)) {
+                    Thread.sleep(500)
+                }
+            } catch (_: Exception) {}
             eventClients.remove(out)
         } catch (_: Exception) {}
         try { socket.close() } catch (_: Exception) {}
@@ -423,7 +427,19 @@ class InAppWebServer @Inject constructor(
         val header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n$cors\r\n"
         out.write(header.toByteArray()); out.flush()
         sseClients.add(out)
-        try { while (!socket.isClosed) Thread.sleep(1000) } catch (_: Exception) {}
+        try {
+            var ticks = 0
+            while (running && !socket.isClosed && sseClients.contains(out)) {
+                Thread.sleep(1000)
+                if (++ticks >= 15) {
+                    ticks = 0
+                    out.write(": ping
+
+".toByteArray())
+                    out.flush()
+                }
+            }
+        } catch (_: Exception) {}
         sseClients.remove(out)
         try { socket.close() } catch (_: Exception) {}
     }

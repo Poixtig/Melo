@@ -113,13 +113,10 @@ data class SearchResponse(
 )
 
 @JsonClass(generateAdapter = true)
-data class TracksResponse(val tracks: List<SongDto>, val next: String? = null)
 
 @JsonClass(generateAdapter = true)
-data class AlbumsResponse(val albums: List<AlbumDto> = emptyList())
 
 @JsonClass(generateAdapter = true)
-data class SongsResponse(val songs: List<SongDto> = emptyList())
 
 @JsonClass(generateAdapter = true)
 data class StationStreamResponse(
@@ -144,7 +141,6 @@ data class LibraryAlbumsResponse(val albums: List<AlbumDto> = emptyList())
 data class LibraryPlaylistsResponse(val playlists: List<PlaylistDto> = emptyList())
 
 @JsonClass(generateAdapter = true)
-data class LibraryArtistsResponse(val artists: List<ArtistDto> = emptyList())
 
 @JsonClass(generateAdapter = true)
 data class LyricWord(val startMs: Long, val endMs: Long, val text: String)
@@ -167,16 +163,13 @@ data class LyricLine(
 )
 
 @JsonClass(generateAdapter = true)
-data class LyricsResponse(val lines: List<LyricLine> = emptyList(), val source: String? = null)
 
 @JsonClass(generateAdapter = true)
-data class MotionResponse(val video: String? = null)
 
 @JsonClass(generateAdapter = true)
 data class GenreDto(val id: String, val name: String)
 
 @JsonClass(generateAdapter = true)
-data class GenresResponse(val genres: List<GenreDto> = emptyList())
 
 @JsonClass(generateAdapter = true)
 data class HomeSection(
@@ -196,7 +189,6 @@ data class HomeResponse(val sections: List<HomeSection> = emptyList())
 data class CategorySectionDto(val title: String, val items: List<CuratorDto> = emptyList())
 
 @JsonClass(generateAdapter = true)
-data class CategoriesResponse(val sections: List<CategorySectionDto> = emptyList())
 
 @JsonClass(generateAdapter = true)
 data class MultiRoomDto(

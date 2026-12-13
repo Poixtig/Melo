@@ -10,7 +10,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import javax.inject.Singleton
@@ -25,10 +25,10 @@ object NetworkModule {
         // Rewrites the host/port of every request to the currently-configured PC server
         val serverUrlInterceptor = Interceptor { chain ->
             val base = serverPrefs.effectiveBaseUrl()
-            val req = if (base == BuildConfig.PROXY_BASE_URL) {
+            val newBase = if (base == BuildConfig.PROXY_BASE_URL) null else base.toHttpUrlOrNull()
+            val req = if (newBase == null) {
                 chain.request()
             } else {
-                val newBase = base.toHttpUrl()
                 val orig = chain.request().url
                 val newUrl = orig.newBuilder()
                     .scheme(newBase.scheme)

@@ -1,8 +1,6 @@
 package com.qqmusictv.ui.screens
 
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
-import com.qqmusictv.R
 import com.qqmusictv.ui.background.FluidQuality
 import com.qqmusictv.ui.background.IdleArtworkPool
 import com.qqmusictv.ui.background.MacBackground

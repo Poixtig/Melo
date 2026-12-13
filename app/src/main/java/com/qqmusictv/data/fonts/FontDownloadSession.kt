@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** One process-wide session. Navigation and authentication never own/cancel this job. */
@@ -20,7 +21,7 @@ internal class FontDownloadSession(
     suspend fun run() {
         while (true) {
             currentCoroutineContext().ensureActive()
-            mutableState.value = mutableState.value.copy(phase = FontDownloadPhase.Loading)
+            mutableState.update { it.copy(phase = FontDownloadPhase.Loading) }
             try {
                 withContext(Dispatchers.IO) {
                     store.prepare { bytes -> mutableState.value = FontDownloadState(bytes, store.totalBytes) }

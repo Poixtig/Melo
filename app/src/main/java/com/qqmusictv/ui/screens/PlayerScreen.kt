@@ -61,7 +61,6 @@ private const val UnderCoverVisualScale = 0.77f
 private const val ENTRY_CHOREO_MS = 800  // 居中停留 0.8s，期间预热播放缓存，避免滑入左侧时卡顿
 
 /** DIAGNOSTIC: off = don't spin up the motion-artwork video decoder (CPU test). */
-private const val MOTION_ENABLED = true
 
 @OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable

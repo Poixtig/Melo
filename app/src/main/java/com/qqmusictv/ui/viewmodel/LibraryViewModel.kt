@@ -225,7 +225,7 @@ class LibraryViewModel @Inject constructor(
         if (fieldIdx < 0) return
         val field = SortField.entries.getOrNull(fieldIdx) ?: return
         val dir = SortDir.entries.getOrNull(cachePrefs.getInt("sort_dir", 0)) ?: SortDir.ASC
-        _state.value = _state.value.copy(sort = SortState(field, dir))
+        _state.update { it.copy(sort = SortState(field, dir)) }
     }
 
     /** Load the persisted library so content shows immediately on cold start. */
@@ -253,7 +253,7 @@ class LibraryViewModel @Inject constructor(
     /** Explicit field + direction — used by the sort popup, which picks both. */
     fun setSort(field: SortField, dir: SortDir) {
         val newSort = SortState(field, dir)
-        _state.value = _state.value.copy(sort = newSort)
+        _state.update { it.copy(sort = newSort) }
         cachePrefs.edit {
             putInt("sort_field", newSort.field.ordinal)
             putInt("sort_dir", newSort.dir.ordinal)

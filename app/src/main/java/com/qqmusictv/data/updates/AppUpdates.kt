@@ -13,6 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.CacheControl
@@ -39,25 +41,26 @@ class AppUpdates(
     private val context: Context,
     private val manifestUrl: String = "https://raw.githubusercontent.com/Poixtig/Melo/main/latest.json"
 ) {
-    private val manifestClient = OkHttpClient.Builder()
+    private val baseClient = OkHttpClient.Builder()
+        .followRedirects(true)
+        .build()
+
+    private val manifestClient = baseClient.newBuilder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .callTimeout(12, TimeUnit.SECONDS)
-        .followRedirects(true)
         .build()
 
-    private val probeClient = OkHttpClient.Builder()
+    private val probeClient = baseClient.newBuilder()
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(4, TimeUnit.SECONDS)
         .callTimeout(5, TimeUnit.SECONDS)
-        .followRedirects(true)
         .build()
 
-    private val downloadClient = OkHttpClient.Builder()
+    private val downloadClient = baseClient.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(5, TimeUnit.MINUTES)
-        .followRedirects(true)
         .build()
 
     @Volatile
@@ -195,24 +198,36 @@ class AppUpdates(
                         throw IOException("Mirror returned non-APK content: $ct")
                     }
                     val body = response.body ?: throw IOException("Empty download")
-                    val totalLen = body.contentLength().takeIf { it > 0 } ?: info.size.takeIf { it > 0 } ?: 1L
+                    val totalLen = body.contentLength().takeIf { it > 0L } ?: info.size.takeIf { it > 0L } ?: -1L
                     var downloaded = 0L
+                    var lastPct = -1
                     var headerChecked = false
+                    val headerBytes = ByteArray(2)
+                    var headerFill = 0
                     body.byteStream().use { input ->
                         part.outputStream().use { output ->
                             val buf = ByteArray(32768)
                             while (true) {
+                                currentCoroutineContext().ensureActive()
                                 val n = input.read(buf)
                                 if (n < 0) break
-                                if (!headerChecked && n >= 2) {
-                                    if (buf[0] != 0x50.toByte() || buf[1] != 0x4B.toByte()) {
-                                        throw IOException("Invalid APK zip header")
+                                if (!headerChecked) {
+                                    val need = minOf(2 - headerFill, n)
+                                    System.arraycopy(buf, 0, headerBytes, headerFill, need)
+                                    headerFill += need
+                                    if (headerFill == 2) {
+                                        if (headerBytes[0] != 0x50.toByte() || headerBytes[1] != 0x4B.toByte()) {
+                                            throw IOException("Invalid APK zip header")
+                                        }
+                                        headerChecked = true
                                     }
-                                    headerChecked = true
                                 }
                                 downloaded += n
                                 output.write(buf, 0, n)
-                                onProgress(((100L * downloaded) / totalLen).toInt().coerceIn(0, 100))
+                                if (totalLen > 0L) {
+                                    val pct = ((100L * downloaded) / totalLen).toInt().coerceIn(0, 99)
+                                    if (pct != lastPct) { lastPct = pct; onProgress(pct) }
+                                }
                             }
                             output.fd.sync()
                         }
@@ -221,6 +236,7 @@ class AppUpdates(
                 }
                 validateApk(part, info)
                 if (!part.renameTo(dest)) throw IOException("Could not save APK")
+                onProgress(100)
                 return@withContext dest
             } catch (e: CancellationException) {
                 part.delete()

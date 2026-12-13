@@ -35,7 +35,6 @@ import com.qqmusictv.data.ServerPreferences
 import com.qqmusictv.media.InAppWebServer
 import com.qqmusictv.data.model.Album
 import com.qqmusictv.data.model.Song
-import com.qqmusictv.data.qq.QQStreamGateway
 import com.qqmusictv.data.repository.MusicRepository
 import com.qqmusictv.ui.background.unifiedFluidQuality
 import com.qqmusictv.ui.background.FluidQuality
@@ -48,7 +47,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -609,9 +607,10 @@ class PlayerViewModel @Inject constructor(
                 return
             }
 
-            if (crossfadeInProgress && crossfadeExo != null) {
+            val cf = crossfadeExo
+            if (crossfadeInProgress && cf != null) {
                 // Old player died mid-fade — snap cfExo to full volume immediately
-                crossfadeExo!!.volume = 1f
+                cf.volume = 1f
                 // cfExo is audible; keep UI showing playing so it doesn't flash paused
                 _state.update { it.copy(isPlaying = true) }
             } else {
@@ -1091,8 +1090,8 @@ class PlayerViewModel @Inject constructor(
         // A window/posture change can interrupt source preparation or a two-player fade.
         // Keep the displayed track's bookmark before invalidating those asynchronous owners.
         val needsSource = sourcePreparation.isPending || crossfadeInProgress
-        val position = if (pendingRestore != null) pendingRestore!!.posMs
-            else if (crossfadeInProgress) crossfadeExo?.currentPosition ?: 0L
+        val position = pendingRestore?.posMs
+            ?: if (crossfadeInProgress) crossfadeExo?.currentPosition ?: 0L
             else if (sourcePreparation.isPending) _state.value.progressMs else player.currentPosition
         if (needsSource && !_state.value.isLiveRadio) {
             _state.value.currentSong?.takeUnless { it.isMusicVideo }?.let {

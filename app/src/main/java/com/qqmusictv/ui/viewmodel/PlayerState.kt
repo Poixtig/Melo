@@ -6,7 +6,6 @@ import com.qqmusictv.R
 import com.qqmusictv.data.model.Song
 import com.qqmusictv.data.network.LyricLine
 import com.qqmusictv.ui.background.FluidQuality
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 
 enum class RepeatMode { Off, One, All }
