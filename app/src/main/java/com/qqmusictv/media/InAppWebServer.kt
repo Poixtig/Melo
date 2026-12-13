@@ -433,9 +433,7 @@ class InAppWebServer @Inject constructor(
                 Thread.sleep(1000)
                 if (++ticks >= 15) {
                     ticks = 0
-                    out.write(": ping
-
-".toByteArray())
+                    out.write(": ping\n\n".toByteArray())
                     out.flush()
                 }
             }
