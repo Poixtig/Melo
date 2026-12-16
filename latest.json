@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.15",
-  "versionCode": 37,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.15/Melo-v0.4.15-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.15/Melo-v0.4.15-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.15",
-  "notes": "Melo v0.4.15（Mini LED 歌词防光晕光学收口与专辑详情异常焦点闭环）：\n1. 播放页歌词主色由纯白 #FFFFFF 收敛为柔光灰白 #E6E9F0，非投影动态/纯暗背景底色抬升至 #0B0D12，抑制夜间 Mini LED 高亮分区光晕；\n2. 歌单详情与媒体库列表移除最后 3 处残留硬编码底色，全仓统一接入 AppPalette.background；\n3. 专辑详情页在专辑元数据加载失败（album == null）时新增自动落焦“重试”按钮与上键返回顶栏支持。"
+  "versionName": "0.4.16",
+  "versionCode": 38,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.16/Melo-v0.4.16-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.16/Melo-v0.4.16-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.16",
+  "notes": "Melo v0.4.16（全仓 P2 收尾优化：列表稳定 Key 与热日志零额外分配）：\n1. 补齐 CategoryScreen、GenreScreen 与 LibraryScreen 歌单弹窗最后 3 处列表项稳定 key，消除局部刷新整行重组；\n2. InAppWebServer.addLog 与 NetworkLog 改用 ThreadLocal<SimpleDateFormat> 及预编译正则，消除高频日志下的临时对象分配。"
 }

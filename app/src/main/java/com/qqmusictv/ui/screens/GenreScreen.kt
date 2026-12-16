@@ -189,7 +189,7 @@ private fun VideoRow(section: GenreSection, playerVm: PlayerViewModel) {
         Text(section.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = com.qqmusictv.ui.theme.AppPalette.primary,
             modifier = Modifier.padding(start = pageHorizontalInset, end = pageHorizontalInset, bottom = 14.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = pageHorizontalInset), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(section.videos.size) { idx ->
+            items(section.videos.size, key = { idx -> "${idx}_${section.videos[idx].id}" }) { idx ->
                 val v = section.videos[idx]
                 Surface(
                     onClick = { playerVm.playAlbum(section.videos, idx) },

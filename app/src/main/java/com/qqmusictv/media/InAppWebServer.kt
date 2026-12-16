@@ -154,7 +154,7 @@ class InAppWebServer @Inject constructor(
     }
 
     fun addLog(level: String, msg: String) {
-        val t = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
+        val t = LOG_TIME_FMT.get()!!.format(Date())
         val line = "[$t][$level] $msg"
         synchronized(logs) {
             if (logs.size >= 300) logs.removeFirst()
@@ -316,6 +316,7 @@ class InAppWebServer @Inject constructor(
         private const val STREAM_URL_TTL_MS = 8 * 60 * 1000L
         private const val STREAM_URL_CACHE_MAX = 200
         private const val MAX_POST_BODY_BYTES = 1_048_576
+        private val LOG_TIME_FMT = ThreadLocal.withInitial { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
     }
 
     /** Exchanges the stored cookie for a fresh vkey URL, then lets the player follow the redirect. */

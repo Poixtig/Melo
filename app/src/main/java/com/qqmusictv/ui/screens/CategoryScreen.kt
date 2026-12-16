@@ -144,7 +144,7 @@ internal fun CategoryContent(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     contentPadding = PaddingValues(horizontal = pageHorizontalInset, vertical = 12.dp),
                                 ) {
-                                    items(section.videos.size) { idx ->
+                                    items(section.videos.size, key = { idx -> "${idx}_${section.videos[idx].id}" }) { idx ->
                                         val v = section.videos[idx]
                                         val art = (v.artworkUrl ?: "").replace("{w}", "480").replace("{h}", "270").replace("{f}", "jpg")
                                         Surface(
