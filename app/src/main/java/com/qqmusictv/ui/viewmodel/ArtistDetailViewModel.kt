@@ -38,9 +38,18 @@ class ArtistDetailViewModel @Inject constructor(
     private val _state = MutableStateFlow(ArtistDetailUiState())
     val state: StateFlow<ArtistDetailUiState> = _state
 
+    private var loadJob: kotlinx.coroutines.Job? = null
+
     init { if (artistId.isNotEmpty()) load() }
 
-    private fun load() = viewModelScope.launch {
+    fun retry() {
+        if (artistId.isNotEmpty()) load()
+    }
+
+    private fun load() {
+        loadJob?.cancel()
+        _state.value = ArtistDetailUiState(isLoading = true)
+        loadJob = viewModelScope.launch {
         repo.getArtistFull(artistId)
             .onSuccess { d ->
                 _state.value = ArtistDetailUiState(
@@ -58,6 +67,7 @@ class ArtistDetailViewModel @Inject constructor(
                 )
             }
             .onFailure { _state.value = ArtistDetailUiState(isLoading = false, error = it.message) }
+        }
     }
 
     /**

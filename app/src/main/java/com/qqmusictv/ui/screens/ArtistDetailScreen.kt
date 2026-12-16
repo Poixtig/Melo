@@ -24,6 +24,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.qqmusictv.ui.components.returnToTabOnUp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -60,20 +63,44 @@ fun ArtistDetailScreen(
 
     FadeThrough(state, modifier = modifier.fillMaxSize(), contentKey = { when { it.isLoading -> "loading"; it.error != null -> "error"; else -> "content" } }) { state ->
         if (state.isLoading) {
-            Box(Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012))), Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.background), Alignment.Center) {
                 CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
             }
             return@FadeThrough
         }
         if (state.error != null) {
-            Box(Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012))), Alignment.Center) {
-                Text(tr(R.string.msg_096, com.qqmusictv.i18n.AppLanguage.message(state.error)), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 14.sp)
+            val retryFocus = remember { FocusRequester() }
+            LaunchedEffect(state.error, tabBarFocused) {
+                if (!tabBarFocused) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { retryFocus.requestFocus() }
+                }
+            }
+            Box(Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.background), Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(tr(R.string.msg_096, com.qqmusictv.i18n.AppLanguage.message(state.error)), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 14.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Surface(
+                        onClick = { vm.retry() },
+                        modifier = Modifier
+                            .focusRequester(retryFocus)
+                            .returnToTabOnUp { onReturnToTab?.invoke() },
+                        colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent),
+                    ) {
+                        Text(
+                            tr(R.string.msg_138),
+                            color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent),
+                            fontSize = 15.sp,
+                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                        )
+                    }
+                }
             }
             return@FadeThrough
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012))),
+            modifier = Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.background),
             state = listState,
             contentPadding = PaddingValues(bottom = 60.dp),
         ) {
@@ -91,7 +118,7 @@ fun ArtistDetailScreen(
                     }
                     Box(
                         Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(listOf(Color(0x33000000), com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012)))),
+                            Brush.verticalGradient(listOf(Color(0x33000000), com.qqmusictv.ui.theme.AppPalette.background)),
                         ),
                     )
                     Column(Modifier.align(Alignment.BottomStart).padding(horizontal = pageHorizontalInset, vertical = 48.dp)) {

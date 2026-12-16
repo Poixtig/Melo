@@ -39,9 +39,18 @@ class CategoryViewModel @Inject constructor(
     private val _state = MutableStateFlow(CategoryUiState())
     val state: StateFlow<CategoryUiState> = _state
 
+    private var loadJob: kotlinx.coroutines.Job? = null
+
     init { if (realId.isNotEmpty()) load() }
 
-    private fun load() = viewModelScope.launch {
+    fun retry() {
+        if (realId.isNotEmpty()) load()
+    }
+
+    private fun load() {
+        loadJob?.cancel()
+        _state.value = CategoryUiState(isLoading = true)
+        loadJob = viewModelScope.launch {
         (when {
             isRoom      -> repo.getRoom(realId)
             isMultiRoom -> repo.getMultiRoom(realId)
@@ -55,5 +64,6 @@ class CategoryViewModel @Inject constructor(
                 )
             }
             .onFailure { _state.value = CategoryUiState(isLoading = false, error = it.message) }
+        }
     }
 }

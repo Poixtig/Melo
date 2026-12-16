@@ -21,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -58,8 +60,8 @@ class GenreViewModel @Inject constructor(private val repo: MusicRepository) : Vi
     val state: StateFlow<GenreUiState> = _state
     private var loadedId: String? = null
 
-    fun load(id: String) {
-        if (id == loadedId) return
+    fun load(id: String, force: Boolean = false) {
+        if (!force && id == loadedId) return
         loadedId = id
         viewModelScope.launch {
             _state.value = GenreUiState(isLoading = true)
@@ -105,11 +107,39 @@ fun GenreScreen(
         FadeThrough(state, modifier = Modifier.fillMaxSize(), contentKey = { when { it.isLoading -> "loading"; it.error != null -> "error"; it.sections.isEmpty() -> "empty"; else -> "content" } }) { state ->
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent) }
-                state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text(tr(R.string.msg_091), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 14.sp)
-                }
-                state.sections.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text(tr(R.string.msg_092), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 14.sp)
+                state.error != null || state.sections.isEmpty() -> {
+                    val isErr = state.error != null
+                    val retryFocus = remember { FocusRequester() }
+                    LaunchedEffect(isErr, tabBarFocused) {
+                        if (!tabBarFocused) {
+                            androidx.compose.runtime.withFrameNanos { }
+                            runCatching { retryFocus.requestFocus() }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize(), Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                tr(if (isErr) R.string.msg_091 else R.string.msg_092),
+                                color = if (isErr) com.qqmusictv.ui.theme.AppPalette.secondary else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)),
+                                fontSize = 14.sp,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Surface(
+                                onClick = { vm.load(genreId, force = true) },
+                                modifier = Modifier
+                                    .focusRequester(retryFocus)
+                                    .returnToTabOnUp { onReturnToTab?.invoke() },
+                                colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent),
+                            ) {
+                                Text(
+                                    tr(R.string.msg_138),
+                                    color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent),
+                                    fontSize = 15.sp,
+                                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                                )
+                            }
+                        }
+                    }
                 }
                 else -> LazyColumn(
                     state = listState,

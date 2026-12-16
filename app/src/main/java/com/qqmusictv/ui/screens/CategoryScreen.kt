@@ -16,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,12 +52,13 @@ fun CategoryScreen(
     modifier: Modifier = Modifier,
     onReturnToTab: (() -> Unit)? = null,
     tabBarFocused: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     val vm: CategoryViewModel = hiltViewModel()
     val state by vm.state.collectAsState()
 
     CategoryContent(state, onAlbumClick, onPlaylistClick, onCuratorClick, onArtistClick, playerVm,
-        modifier, onReturnToTab, tabBarFocused)
+        modifier, onReturnToTab, tabBarFocused, vm::retry)
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -73,16 +76,44 @@ internal fun CategoryContent(
 ) {
     val listState = rememberTabAwareListState(tabBarFocused)
     FadeThrough(state, modifier = modifier.fillMaxSize(), contentKey = { when { it.isLoading -> "loading"; it.error != null -> "error"; else -> "content" } }) { state ->
-        Box(Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012)))) {
+        Box(Modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.background)) {
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                     CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
                 }
-                state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text(tr(R.string.msg_166), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 15.sp)
-                }
-                state.sections.all {it.albums.isEmpty() && it.videos.isEmpty()} -> Box(Modifier.fillMaxSize(),Alignment.Center) {
-                    Text(tr(R.string.msg_167),color=com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)),fontSize=15.sp)
+                state.error != null || state.sections.all { it.albums.isEmpty() && it.videos.isEmpty() } -> {
+                    val isErr = state.error != null
+                    val retryFocus = remember { FocusRequester() }
+                    LaunchedEffect(isErr, tabBarFocused) {
+                        if (!tabBarFocused) {
+                            androidx.compose.runtime.withFrameNanos { }
+                            runCatching { retryFocus.requestFocus() }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize(), Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                tr(if (isErr) R.string.msg_166 else R.string.msg_167),
+                                color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)),
+                                fontSize = 15.sp,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Surface(
+                                onClick = onRetry,
+                                modifier = Modifier
+                                    .focusRequester(retryFocus)
+                                    .returnToTabOnUp { onReturnToTab?.invoke() },
+                                colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent),
+                            ) {
+                                Text(
+                                    tr(R.string.msg_138),
+                                    color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent),
+                                    fontSize = 15.sp,
+                                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                                )
+                            }
+                        }
+                    }
                 }
                 // contentPadding (not Modifier.padding) so a focused card's scaled border and
                 // glow can bleed into the margin instead of being clipped at the edges.

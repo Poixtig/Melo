@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.13",
-  "versionCode": 35,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.13/Melo-v0.4.13-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.13/Melo-v0.4.13-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.13",
-  "notes": "Melo v0.4.13（Phase 4 音频热路径零分配、局域网服务加固与全页面错误焦点闭环）：\n1. 局域网 WebServer 加固：为 Socket 设置 10s 读取超时，POST 请求体增加 1MB 边界校验（超限返回 413）与分片循环完整读取；空客户端时跳过 broadcastLive 协程派发；/api/stream/ 新增 singleflight 并发合流，避免预取与起播重复兑换 vkey；\n2. 音频线程零分配优化：BeatAnalyzer 用原生 FloatArray/LongArray 环形缓冲区替代 ArrayDeque/Pair/Float 装箱分配；GainProcessor 切歌复用记忆增益查询结果并惰性构造日志字符串；\n3. 60fps 歌词与 TV 焦点闭环：WordWipeLine 预计算并缓存逐词区间，消除每帧 text.indexOf 扫描；搜索页与媒体库页异常状态新增自动落焦“重试”按钮并支持上键返回顶栏。"
+  "versionName": "0.4.14",
+  "versionCode": 36,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.14/Melo-v0.4.14-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.14/Melo-v0.4.14-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.14",
+  "notes": "Melo v0.4.14（全二级页面错误/空态 TV 焦点闭环与 Mini LED 背景统一）：\n1. 艺人详情页、分类页与流派页的异常/空态均补齐自动落焦“重试”按钮与上键返回顶栏支持，消除弱网下的遥控器焦点丢失死路；\n2. 艺人详情页与分类页移除残留硬编码纯白/纯黑底色，统一接入 AppPalette.background（#0D0F14 防光晕深灰 / #F4F5F7 柔白）。"
 }
