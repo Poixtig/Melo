@@ -153,8 +153,34 @@ fun LibraryScreen(
                     state.isLoading && !state.hasContent(section) -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                         CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
                     }
-                    state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        Text(tr(R.string.msg_096, com.qqmusictv.i18n.AppLanguage.message(state.error)), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 14.sp)
+                    state.error != null -> {
+                        val errorRetryFocus = remember { FocusRequester() }
+                        LaunchedEffect(state.error, tabBarFocused) {
+                            if (!tabBarFocused) {
+                                androidx.compose.runtime.withFrameNanos { }
+                                runCatching { errorRetryFocus.requestFocus() }
+                            }
+                        }
+                        Box(Modifier.fillMaxSize(), Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(tr(R.string.msg_096, com.qqmusictv.i18n.AppLanguage.message(state.error)), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 14.sp)
+                                Spacer(Modifier.height(16.dp))
+                                Surface(
+                                    onClick = { vm.refresh() },
+                                    modifier = Modifier
+                                        .focusRequester(errorRetryFocus)
+                                        .returnToTabOnUp { onReturnToTab?.invoke() },
+                                    colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent),
+                                ) {
+                                    Text(
+                                        tr(R.string.msg_138),
+                                        color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent),
+                                        fontSize = 15.sp,
+                                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                     else -> Column(Modifier.fillMaxSize().padding(top = 80.dp)) {
                         // Hard-routing Left/Down into an empty list would strand focus here;

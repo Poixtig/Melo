@@ -186,15 +186,19 @@ class InAppWebServer @Inject constructor(
 
     /** Push one line to every live listener — SSE (web page) and the raw :8081 event stream. */
     private fun broadcastLive(line: String) {
-        val sseData = "data: ${line.replace("\n", " ")}\n\n".toByteArray()
-        val deadSse = mutableListOf<java.io.OutputStream>()
-        for (out in sseClients) { try { out.write(sseData); out.flush() } catch (_: Exception) { deadSse.add(out) } }
-        sseClients.removeAll(deadSse)
-        val eventLine = "${line.replace("\n", " ")}\n".toByteArray()
-        appScope?.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val dead = mutableListOf<java.io.OutputStream>()
-            for (out in eventClients) { try { out.write(eventLine); out.flush() } catch (_: Exception) { dead.add(out) } }
-            eventClients.removeAll(dead)
+        if (sseClients.isNotEmpty()) {
+            val sseData = "data: ${line.replace("\n", " ")}\n\n".toByteArray()
+            val deadSse = mutableListOf<java.io.OutputStream>()
+            for (out in sseClients) { try { out.write(sseData); out.flush() } catch (_: Exception) { deadSse.add(out) } }
+            if (deadSse.isNotEmpty()) sseClients.removeAll(deadSse)
+        }
+        if (eventClients.isNotEmpty()) {
+            val eventLine = "${line.replace("\n", " ")}\n".toByteArray()
+            appScope?.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val dead = mutableListOf<java.io.OutputStream>()
+                for (out in eventClients) { try { out.write(eventLine); out.flush() } catch (_: Exception) { dead.add(out) } }
+                if (dead.isNotEmpty()) eventClients.removeAll(dead)
+            }
         }
     }
 
@@ -208,6 +212,7 @@ class InAppWebServer @Inject constructor(
 
     private suspend fun handle(socket: Socket) {
         try {
+            socket.soTimeout = 10_000
             val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
             val out = BufferedOutputStream(socket.getOutputStream())
             val reqLine = reader.readLine() ?: return
@@ -230,8 +235,23 @@ class InAppWebServer @Inject constructor(
                     out.flush(); socket.close()
                     return
                 }
-                val len = hdrs["content-length"]?.toIntOrNull() ?: 0
-                val buf = CharArray(len); reader.read(buf, 0, len); body = String(buf)
+                val contentLen = hdrs["content-length"]?.toIntOrNull()
+                if (contentLen != null && (contentLen < 0 || contentLen > MAX_POST_BODY_BYTES)) {
+                    send(out, 413, "text/plain", "Payload too large")
+                    out.flush(); socket.close()
+                    return
+                }
+                val len = contentLen ?: 0
+                if (len > 0) {
+                    val buf = CharArray(len)
+                    var readTotal = 0
+                    while (readTotal < len) {
+                        val n = reader.read(buf, readTotal, len - readTotal)
+                        if (n < 0) break
+                        readTotal += n
+                    }
+                    body = String(buf, 0, readTotal)
+                }
             }
             val query = android.net.Uri.parse("http://localhost$target")
             val browserLanguage = com.qqmusictv.i18n.PhonePage.resolveLanguage(
@@ -289,11 +309,13 @@ class InAppWebServer @Inject constructor(
     private class StreamUrlEntry(val url: String, val expiresAtMs: Long)
 
     private val streamUrlCache = java.util.concurrent.ConcurrentHashMap<String, StreamUrlEntry>()
+    private val inFlightStreams = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<String?>>()
 
     companion object {
         /** QQ vkey 实际有效期通常 1-2 小时，8 分钟足够安全（远小于失效点）。 */
         private const val STREAM_URL_TTL_MS = 8 * 60 * 1000L
         private const val STREAM_URL_CACHE_MAX = 200
+        private const val MAX_POST_BODY_BYTES = 1_048_576
     }
 
     /** Exchanges the stored cookie for a fresh vkey URL, then lets the player follow the redirect. */
@@ -309,7 +331,32 @@ class InAppWebServer @Inject constructor(
             return
         }
         if (cached != null) streamUrlCache.remove(songMid)
-        val url = if (songMid.startsWith("ncm_")) com.qqmusictv.data.netease.NeteaseEngine.streamUrl(songMid) else qqApi.streamUrl(songMid)
+
+        // Singleflight coalescing: concurrent player + prefetch requests share one upstream vkey exchange.
+        val deferred = CompletableDeferred<String?>()
+        val existing = inFlightStreams.putIfAbsent(songMid, deferred)
+        val url = if (existing != null) {
+            existing.await()
+        } else {
+            try {
+                val resolved = if (songMid.startsWith("ncm_")) {
+                    com.qqmusictv.data.netease.NeteaseEngine.streamUrl(songMid)
+                } else {
+                    qqApi.streamUrl(songMid)
+                }
+                if (!resolved.isNullOrEmpty()) {
+                    if (streamUrlCache.size >= STREAM_URL_CACHE_MAX) streamUrlCache.clear()
+                    streamUrlCache[songMid] = StreamUrlEntry(resolved, System.currentTimeMillis() + STREAM_URL_TTL_MS)
+                }
+                deferred.complete(resolved)
+                resolved
+            } catch (_: Exception) {
+                deferred.complete(null)
+                null
+            } finally {
+                inFlightStreams.remove(songMid, deferred)
+            }
+        }
         if (url.isNullOrEmpty()) {
             // 失败不入缓存：多半是会员/版权/cookie 临时问题，缓存下来会把瞬时故障固化 8 分钟。
             val hint = if (!qqCookies.hasLogin())
@@ -320,9 +367,6 @@ class InAppWebServer @Inject constructor(
             send(out, 502, "text/plain", hint)
             return
         }
-        // 缓存只需覆盖「预取 → 真正播放」这段窗口，不做 LRU：条目少且都是短命 URL，超过上限直接清空。
-        if (streamUrlCache.size >= STREAM_URL_CACHE_MAX) streamUrlCache.clear()
-        streamUrlCache[songMid] = StreamUrlEntry(url, now + STREAM_URL_TTL_MS)
         send(out, 302, "text/plain", "", "Location: $url\r\n")
     }
 

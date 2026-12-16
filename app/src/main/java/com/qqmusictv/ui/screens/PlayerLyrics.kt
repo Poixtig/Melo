@@ -490,13 +490,24 @@ private fun WordWipeLine(
     sungColor: Color = Color.White,
     unsungColor: Color = Color.White.copy(alpha = 0.40f),
 ) {
-    val paragraph = buildAnnotatedString {
-        append(text)
+    val wordRanges = remember(text, words) {
         var cursor = 0
-        words.forEachIndexed { index, word ->
+        words.map { word ->
             val start = text.indexOf(word.text, startIndex = cursor)
             if (start >= 0) {
                 val end = start + word.text.length
+                cursor = end
+                start to end
+            } else {
+                -1 to -1
+            }
+        }
+    }
+    val paragraph = buildAnnotatedString {
+        append(text)
+        wordRanges.forEachIndexed { index, (start, end) ->
+            if (start >= 0) {
+                val word = words[index]
                 when {
                     index < activeIdx -> {
                         addStyle(SpanStyle(color = sungColor), start, end)
@@ -511,7 +522,6 @@ private fun WordWipeLine(
                         addStyle(SpanStyle(color = unsungColor), start, end)
                     }
                 }
-                cursor = end
             }
         }
     }

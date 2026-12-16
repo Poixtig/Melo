@@ -53,14 +53,17 @@ class GainProcessor : BaseAudioProcessor() {
         val old = trackKey
         if (old != null) cachePut?.invoke(old, gain)   // remember where the last track settled
         trackKey = newKey
-        gain = newKey?.let { cacheGet?.invoke(it) } ?: 1f
+        val remembered = newKey?.let { cacheGet?.invoke(it) }
+        gain = remembered ?: 1f
         rms = TARGET_RMS / gain.coerceAtLeast(0.01f)    // keep rms consistent with the adopted gain
         samplesSinceLog = 0L
         samplesInTrack = 0L
         lastLoggedGain = -1f
         settleLogsSent = 0
         settledLogged = false
-        logger?.invoke("VOL", "track=${newKey ?: "?"} start gain=${"%.2f".format(gain)} (${if (newKey != null && cacheGet?.invoke(newKey) != null) "remembered" else "fresh"})")
+        logger?.let { log ->
+            log("VOL", "track=${newKey ?: "?"} start gain=${"%.2f".format(gain)} (${if (remembered != null) "remembered" else "fresh"})")
+        }
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {

@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.ArrayDeque
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -155,21 +154,34 @@ class BeatProcessor internal constructor(
     private var winAcc = 0f                  // sum of squares
     private var winCount = 0
 
-    // --- adaptive threshold over the last ~1 s of windows ---
-    private val hist = ArrayDeque<Float>()
+    // --- adaptive threshold over the last ~1 s of windows (primitive ring buffer, zero boxing) ---
+    private val histMax = 100
+    private val histBuf = FloatArray(histMax)
+    private var histHead = 0
+    private var histCount = 0
     private var histSum = 0f
     private var histSumSq = 0f
-    private val histMax = 100
 
     // --- output envelope ---
     private var level = 0f
     private var windowsSinceBeat = 99
     private var lastEmitted = -1f
 
-    // Ring buffer of (emitAtMs, energy) pairs for latency compensation
-    private val pending = ArrayDeque<Pair<Long, Float>>()
-    // …and the same for the per-band orb levels.
-    private val bandPending = ArrayDeque<Pair<Long, FloatArray>>()
+    // Reusable scratch array for per-band RMS (avoid per-30ms heap allocation on audio thread)
+    private val bandRaw = FloatArray(3)
+
+    // Primitive ring buffers for latency compensation (zero Pair / FloatArray allocation)
+    private val pendingTimes = LongArray(PENDING_CAP)
+    private val pendingValues = FloatArray(PENDING_CAP)
+    private var pendingHead = 0
+    private var pendingCount = 0
+
+    private val bandPendingTimes = LongArray(PENDING_CAP)
+    private val bandPending0 = FloatArray(PENDING_CAP)
+    private val bandPending1 = FloatArray(PENDING_CAP)
+    private val bandPending2 = FloatArray(PENDING_CAP)
+    private var bandPendingHead = 0
+    private var bandPendingCount = 0
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         return when (inputAudioFormat.encoding) {
@@ -273,19 +285,20 @@ class BeatProcessor internal constructor(
             .coerceAtLeast(0f)
         bAccBass = 0f; bAccTreb = 0f; bAccVocMid = 0f; bAccVocSide = 0f; bandWinCount = 0
 
-        val raw = floatArrayOf(raw0, raw1, raw2)
+        bandRaw[0] = raw0; bandRaw[1] = raw1; bandRaw[2] = raw2
         for (b in 0 until 3) {
             // Track a slow baseline for this band, then measure the RELATIVE swell above it. Ratio 1.0
             // means "at its own average" → 0 output; it takes a real rise above baseline to light up,
             // so the orb breathes with the beat instead of sitting pinned. Seed the baseline on the
             // first window so the opening seconds aren't a blast while it converges from zero.
-            if (bandBase[b] < 1e-5f) bandBase[b] = raw[b]
-            else bandBase[b] += BAND_BASE_RATE * (raw[b] - bandBase[b])
-            val excess = (raw[b] / (bandBase[b] + 1e-5f) - 1f).coerceIn(0f, bandExcessMax[b]) / bandExcessMax[b]
+            val r = bandRaw[b]
+            if (bandBase[b] < 1e-5f) bandBase[b] = r
+            else bandBase[b] += BAND_BASE_RATE * (r - bandBase[b])
+            val excess = (r / (bandBase[b] + 1e-5f) - 1f).coerceIn(0f, bandExcessMax[b]) / bandExcessMax[b]
             val swell  = ((excess - bandGate[b]) / (1f - bandGate[b])).coerceIn(0f, 1f)
             // Absolute presence: how loud this band is vs its own decaying peak.
-            bandPeak[b] = maxOf(raw[b], bandPeak[b] * BAND_PEAK_DECAY, 1e-5f)
-            val presence = ((raw[b] / bandPeak[b] - BAND_PRESENCE_GATE) / (1f - BAND_PRESENCE_GATE)).coerceIn(0f, 1f)
+            bandPeak[b] = maxOf(r, bandPeak[b] * BAND_PEAK_DECAY, 1e-5f)
+            val presence = ((r / bandPeak[b] - BAND_PRESENCE_GATE) / (1f - BAND_PRESENCE_GATE)).coerceIn(0f, 1f)
             // Vocals hold one tone with no beat, so swell alone leaves the orb dark mid-note. Drive the
             // vocal orb (band 1) by PRESENCE — lit whenever centre-panned voice is there — and let a beat
             // swell add on top. Bass/treble stay swell-driven so they read as hits, not a constant glow.
@@ -296,13 +309,24 @@ class BeatProcessor internal constructor(
             bandLevel[b] += (norm - bandLevel[b]) * rate
         }
         val delay = bus.latencyMs
-        val out = floatArrayOf(bandLevel[0], bandLevel[1], bandLevel[2])
-        if (delay <= 0L) bus.publishBands(id, out)
-        else bandPending.addLast(Pair(System.currentTimeMillis() + delay, out))
+        if (delay <= 0L) {
+            bus.publishBands(id, floatArrayOf(bandLevel[0], bandLevel[1], bandLevel[2]))
+        } else {
+            if (bandPendingCount == PENDING_CAP) {
+                bandPendingHead = (bandPendingHead + 1) % PENDING_CAP
+                bandPendingCount--
+            }
+            val tail = (bandPendingHead + bandPendingCount) % PENDING_CAP
+            bandPendingTimes[tail] = System.currentTimeMillis() + delay
+            bandPending0[tail] = bandLevel[0]
+            bandPending1[tail] = bandLevel[1]
+            bandPending2[tail] = bandLevel[2]
+            bandPendingCount++
+        }
     }
 
     private fun closeWindow(e: Float) {
-        val n = hist.size
+        val n = histCount
         val mean = if (n > 0) histSum / n else 0f
         val varr = if (n > 0) (histSumSq / n - mean * mean).coerceAtLeast(0f) else 0f
         val sd = sqrt(varr)
@@ -321,34 +345,65 @@ class BeatProcessor internal constructor(
             }
         }
 
-        hist.addLast(e); histSum += e; histSumSq += e * e
-        if (hist.size > histMax) {
-            val old = hist.pollFirst(); histSum -= old; histSumSq -= old * old
+        if (histCount == histMax) {
+            val old = histBuf[histHead]
+            histSum -= old
+            histSumSq -= old * old
+            histBuf[histHead] = e
+            histHead = (histHead + 1) % histMax
+        } else {
+            val tail = (histHead + histCount) % histMax
+            histBuf[tail] = e
+            histCount++
         }
+        histSum += e
+        histSumSq += e * e
 
         // Emit sparsely — this drives recomposition of the whole background.
         if (abs(level - lastEmitted) > 0.015f || (level == 0f && lastEmitted != 0f)) {
             lastEmitted = level
             val delay = bus.latencyMs
-            if (delay <= 0L) bus.publish(id, level)
-            else pending.addLast(Pair(System.currentTimeMillis() + delay, level))
+            if (delay <= 0L) {
+                bus.publish(id, level)
+            } else {
+                if (pendingCount == PENDING_CAP) {
+                    pendingHead = (pendingHead + 1) % PENDING_CAP
+                    pendingCount--
+                }
+                val tail = (pendingHead + pendingCount) % PENDING_CAP
+                pendingTimes[tail] = System.currentTimeMillis() + delay
+                pendingValues[tail] = level
+                pendingCount++
+            }
         }
     }
 
     /** Release anything whose latency-compensated emit time has arrived. */
     private fun drain() {
         val now = System.currentTimeMillis()
-        while (pending.isNotEmpty() && pending.peekFirst().first <= now) {
-            bus.publish(id, pending.pollFirst().second)
+        while (pendingCount > 0 && pendingTimes[pendingHead] <= now) {
+            bus.publish(id, pendingValues[pendingHead])
+            pendingHead = (pendingHead + 1) % PENDING_CAP
+            pendingCount--
         }
-        while (bandPending.isNotEmpty() && bandPending.peekFirst().first <= now) {
-            bus.publishBands(id, bandPending.pollFirst().second)
+        while (bandPendingCount > 0 && bandPendingTimes[bandPendingHead] <= now) {
+            bus.publishBands(
+                id,
+                floatArrayOf(
+                    bandPending0[bandPendingHead],
+                    bandPending1[bandPendingHead],
+                    bandPending2[bandPendingHead],
+                )
+            )
+            bandPendingHead = (bandPendingHead + 1) % PENDING_CAP
+            bandPendingCount--
         }
     }
 
     fun resetBeat() {
-        pending.clear(); bandPending.clear()
-        hist.clear(); histSum = 0f; histSumSq = 0f
+        pendingHead = 0; pendingCount = 0
+        bandPendingHead = 0; bandPendingCount = 0
+        histHead = 0; histCount = 0; histSum = 0f; histSumSq = 0f
         winAcc = 0f; winCount = 0
         lp.fill(0f); hp = 0f; level = 0f; lastEmitted = -1f
         windowsSinceBeat = 99
@@ -363,6 +418,7 @@ class BeatProcessor internal constructor(
     override fun onReset() { resetBeat() }
 
     private companion object {
+        const val PENDING_CAP = 256
         const val DSP_ENABLED = true       // DIAGNOSTIC: off = skip beat DSP on audio thread
         const val LP_STAGES = 2             // -12 dB/oct — wider passband so higher-keyed
                                             // kicks/basslines (e.g. "I Gotta Feeling") still

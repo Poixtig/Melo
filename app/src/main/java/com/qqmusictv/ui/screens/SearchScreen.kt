@@ -410,8 +410,34 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                         }
                     }
                 }
-                state.query.isNotBlank() && state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text(tr(R.string.msg_072), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 16.sp)
+                state.query.isNotBlank() && state.error != null -> {
+                    val errorRetryFocus = remember { FocusRequester() }
+                    LaunchedEffect(state.error, tabBarFocused) {
+                        if (!tabBarFocused) {
+                            androidx.compose.runtime.withFrameNanos { }
+                            runCatching { errorRetryFocus.requestFocus() }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize(), Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(tr(R.string.msg_072), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 16.sp)
+                            Spacer(Modifier.height(16.dp))
+                            Surface(
+                                onClick = { vm.commitSearch() },
+                                modifier = Modifier
+                                    .focusRequester(errorRetryFocus)
+                                    .returnToTabOnUp { onReturnToTab?.invoke() },
+                                colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent),
+                            ) {
+                                Text(
+                                    tr(R.string.msg_138),
+                                    color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent),
+                                    fontSize = 15.sp,
+                                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                                )
+                            }
+                        }
+                    }
                 }
                 state.query.isNotBlank() && state.results != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                     Text(tr(R.string.msg_156), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 16.sp)
