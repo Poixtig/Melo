@@ -15,6 +15,7 @@ import com.qqmusictv.ui.viewmodel.stationPresentation
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -138,6 +139,8 @@ fun NowPlayingScreen(
     var showSongDestinations by remember(song?.id) { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
     var lyricsHidden by rememberSaveable { mutableStateOf(false) }
+    var immersiveTapHint by remember { mutableStateOf<String?>(null) }
+    var immersiveTapHintJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val uiMotion = LocalUiMotion.current
     val pausedInImmersive = !chromeVisible && !state.isPlaying && !state.isLoading && song != null
     val chromeAlpha by animateFloatAsState(if (chromeVisible) 1f else 0f, tween(playerMotionDuration(uiMotion.enabled)), label = "playerChrome")
@@ -236,7 +239,7 @@ fun NowPlayingScreen(
 
     // Background-only GLES2 integration; the approved foreground layout stays in place.
     BoxWithConstraints(
-        modifier.fillMaxSize().background(Color.Black)
+        modifier.fillMaxSize().background(Color(0xFF0D0F14))
             // The wake-up gate belongs only to the player, never to the floating tabs.
             .onPreviewKeyEvent { event ->
                 val isHorizontal = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
@@ -297,15 +300,23 @@ fun NowPlayingScreen(
                                 }
                                 return@onPreviewKeyEvent true
                             }
-                            // Pure immersive Left/Right: double-tap skips track silently, single-tap NEVER wakes controls
+                            // Pure immersive Left/Right: double-tap skips track; single-tap shows a 650ms dark micro-pill so user never feels remote loss
                             if (pendingTapDir == dir) {
                                 pendingTapJob?.cancel()
                                 pendingTapJob = null
                                 pendingTapDir = 0
+                                immersiveTapHintJob?.cancel()
+                                immersiveTapHint = null
                                 if (dir == 1) playerVm.next() else playerVm.prev()
                             } else {
                                 pendingTapJob?.cancel()
                                 pendingTapDir = dir
+                                immersiveTapHint = if (dir == 1) "再按一次 ▸ 下一首 · 长按快进" else "再按一次 ◂ 上一首 · 长按快退"
+                                immersiveTapHintJob?.cancel()
+                                immersiveTapHintJob = scope.launch {
+                                    delay(650L)
+                                    immersiveTapHint = null
+                                }
                                 pendingTapJob = scope.launch {
                                     delay(320L)
                                     if (pendingTapDir == dir) pendingTapDir = 0
@@ -584,6 +595,23 @@ fun NowPlayingScreen(
             smoothProgress, song.durationMs,
             (state.userQueue.firstOrNull() ?: state.queue.getOrNull(state.queueIndex + 1))?.title, song.id, visible = chromeVisible,
         )
+        androidx.compose.animation.AnimatedVisibility(
+            visible = immersiveTapHint != null && !chromeVisible,
+            enter = androidx.compose.animation.fadeIn(tween(120)),
+            exit = androidx.compose.animation.fadeOut(tween(180)),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 34.dp),
+        ) {
+            immersiveTapHint?.let { hint ->
+                Box(
+                    Modifier
+                        .background(Color(0xCC16181F), RoundedCornerShape(999.dp))
+                        .border(1.dp, Color(0x33E6E8EC), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 20.dp, vertical = 9.dp)
+                ) {
+                    Text(hint, color = Color(0xFFDDE0E6), fontSize = 14.sp)
+                }
+            }
+        }
         }
     }
 }

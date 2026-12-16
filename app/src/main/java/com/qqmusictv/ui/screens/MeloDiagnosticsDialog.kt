@@ -65,6 +65,14 @@ internal fun MeloDiagnosticsDialog(
     var refreshTick by remember { mutableIntStateOf(0) }
 
     val allLines = remember(refreshTick) { NetworkLog.getAll().reversed() }
+    val memSummary = remember(refreshTick) {
+        val rt = Runtime.getRuntime()
+        val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)
+        val maxMb = rt.maxMemory() / (1024L * 1024L)
+        val nativeMb = android.os.Debug.getNativeHeapAllocatedSize() / (1024L * 1024L)
+        val errCount = allLines.count { it.contains("✗") || it.contains("err", true) || it.contains("→ 4") || it.contains("→ 5") }
+        "Heap ${usedMb}/${maxMb}MB · Native ${nativeMb}MB · Err $errCount"
+    }
     val filteredLines = remember(allLines, filterMode) {
         if (filterMode == 1) {
             allLines.filter { it.contains("✗") || it.contains("err", true) || it.contains("fail", true) || it.contains("→ 4") || it.contains("→ 5") }
@@ -100,7 +108,7 @@ internal fun MeloDiagnosticsDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(tx("Melo 诊断日志中心", "Melo Diagnostics"), color = AppPalette.primary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            tx("共 ${allLines.size} 条网络与运行日志 · 支持按异常筛选及打包扫码导出", "${allLines.size} runtime & network entries"),
+                            tx("共 ${allLines.size} 条日志 · $memSummary", "${allLines.size} entries · $memSummary"),
                             color = AppPalette.secondary,
                             fontSize = 12.sp
                         )

@@ -79,7 +79,7 @@ object MeloGlass {
     }
 
     fun dangerFocusedRim(): Brush = if (AppPalette.isDark) {
-        SolidColor(Color(0xFFFFFFFF))
+        SolidColor(Color(0xFFE4E7EE))
     } else {
         SolidColor(Color(0x55FFFFFF))
     }
@@ -112,7 +112,7 @@ object MeloGlass {
     fun topNavPillFill(): Brush = if (AppPalette.isDark) {
         SolidColor(Color(0x34FFFFFF))
     } else {
-        SolidColor(Color(0xFFFFFFFF))
+        SolidColor(Color(0xFFF5F6FA))
     }
 
     fun topNavPillRim(): Brush = if (AppPalette.isDark) {

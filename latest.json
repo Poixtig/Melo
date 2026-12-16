@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.11",
-  "versionCode": 33,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.11/Melo-v0.4.11-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.11/Melo-v0.4.11-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.11",
-  "notes": "Melo v0.4.11（全仓稳定性核查修复与冗余代码精简）：\n1. OTA 更新与网络服务修复：合并更新器重复 OkHttpClient 实例节省线程与连接池开销，修复未知文件大小时进度条秒跳 100% 及取消下载不中断的问题；修复内置 Web 服务 SSE/日志流在客户端断开或服务关闭后的线程泄漏；为自定义代理地址增加安全解析防护；\n2. 内存与并发加固：新增 Application.onTrimMemory 保护在低内存/后台时自动释放图片内存缓存；消除播放器淡入淡出与恢复播放中的可变非空断言，将曲库排序与字体下载状态改为原子 update；\n3. 冗余代码清理：删除 7 个零引用历史残留源码文件及一批未使用 DTO、常量与导入。"
+  "versionName": "0.4.12",
+  "versionCode": 34,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.12/Melo-v0.4.12-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.12/Melo-v0.4.12-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.12",
+  "notes": "Melo v0.4.12（四维专家深度审计全链路优化与 Android 14 / Mini LED 专项加固）：\n1. P0 稳定性与 Android 14 合规：重构 MediaPlaybackService 使用 ServiceCompat.startForeground(MEDIA_PLAYBACK)、START_NOT_STICKY 与 stopService 消除后台崩溃与僵尸通知；动态封面 MotionCover/MotionArtwork 切后台彻底释放硬解 MediaCodec 并开启解码器回退与静态封面降级；播放器新增瞬态指数退避重试（800ms→2000ms）与跨双源连续 3 次失败熔断；发现页异常/空态自动落焦重试按钮并支持上键返回顶栏；修复 OpenGL 流体背景误调共享 eglTerminate 及 Mali 步长对齐断言；\n2. P1 性能与大屏交互：取消强锁 4K 144Hz 刷新率改优先 60Hz 保住 Mali-G52 MC1 帧预算并消除切屏黑闪；新装默认暗黑模式并修复浅色顶栏未选文字隐形缺陷（#EDEDF0→#52525A）及顶栏焦点常驻；QQ 搜索改 4 路并行并统一全仓 8 处 OkHttpClient 共享连接池与超时配比；修复 Crossfade MediaSession 延迟重建竞态；ArtworkFocus 改用原生硬件 RRect 2.5dp 高辨识度焦点框替代逐帧 Path 分配；\n3. P2 Mini LED 防光晕与可观测性：全局去纯黑/纯白改用深石墨灰 #0D0F14 与柔白 #E4E7EE；卡片字号升级至 16sp/14sp；沉浸播放态单按左右键新增 650ms 轻提示胶囊；CrashReporter 升级为最近 5 次滚动记录并在诊断中心展示实时堆/Native 内存与错误统计。"
 }

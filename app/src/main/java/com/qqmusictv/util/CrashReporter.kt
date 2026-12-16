@@ -11,11 +11,16 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Records the last uncaught exception to a file so it can be bundled into a bug report.
- * Chains to the previous handler, so the OS still tears the process down as usual.
+ * Records up to the last 5 uncaught exceptions to a bounded rolling file so intermittent
+ * TV crashes survive restarts and can be bundled into a diagnostic report.
  */
 object CrashReporter {
     private const val FILE = "crash.log"
+    private const val DELIMITER = "
+--- CRASH_ENTRY ---
+"
+    private const val MAX_ENTRIES = 5
+    private const val MAX_BYTES = 64 * 1024
 
     fun install(context: Context) {
         val app = context.applicationContext
@@ -26,7 +31,7 @@ object CrashReporter {
         }
     }
 
-    /** The recorded crash text, or null if the app hasn't crashed since the log was last cleared. */
+    /** The recorded crash history, or null if the app hasn't crashed since the log was last cleared. */
     fun lastCrash(context: Context): String? =
         File(context.filesDir, FILE).takeIf { it.exists() && it.length() > 0 }?.readText()
 
@@ -38,15 +43,20 @@ object CrashReporter {
         val sw = StringWriter()
         ex.printStackTrace(PrintWriter(sw))
         val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-        val text = buildString {
+        val entry = buildString {
             appendLine("=== CRASH $ts ===")
             appendLine("App v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             appendLine("Device ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
             appendLine("Thread ${thread.name}")
             appendLine()
-            append(sw.toString())
+            append(sw.toString().trimEnd())
         }
-        // Keep only the most recent crash to bound the file size.
-        File(context.filesDir, FILE).writeText(text)
+        val file = File(context.filesDir, FILE)
+        val existing = runCatching {
+            if (file.exists() && file.length() > 0) file.readText().split(DELIMITER).filter { it.isNotBlank() }
+            else emptyList()
+        }.getOrDefault(emptyList())
+        val combined = (listOf(entry) + existing).take(MAX_ENTRIES).joinToString(DELIMITER)
+        file.writeText(combined.take(MAX_BYTES))
     }
 }
