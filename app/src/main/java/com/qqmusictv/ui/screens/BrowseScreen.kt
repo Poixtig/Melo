@@ -247,13 +247,27 @@ fun BrowseScreen(
         }
 
         if (state.error != null && state.shelves.isEmpty() && sections.isEmpty()) {
+            val retryFocus = remember { FocusRequester() }
+            LaunchedEffect(tabBarFocused) {
+                if (!tabBarFocused) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { retryFocus.requestFocus() }
+                }
+            }
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tr(R.string.msg_021), color = com.qqmusictv.ui.theme.AppPalette.primary, fontSize = 16.sp)
-                    Text(state.error ?: "", color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 12.sp)
-                    Spacer(Modifier.height(16.dp))
-                    Surface(onClick = { vm.load() }, colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent)) {
-                        Text(tr(R.string.msg_138), color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent), modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
+                    Text(tr(R.string.msg_021), color = com.qqmusictv.ui.theme.AppPalette.primary, fontSize = 18.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(state.error ?: "", color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 14.sp)
+                    Spacer(Modifier.height(20.dp))
+                    Surface(
+                        onClick = { vm.load() },
+                        modifier = Modifier
+                            .focusRequester(retryFocus)
+                            .returnToTabOnUp { onReturnToTab?.invoke() },
+                        colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent),
+                    ) {
+                        Text(tr(R.string.msg_138), color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp))
                     }
                 }
             }
@@ -261,8 +275,27 @@ fun BrowseScreen(
         }
 
         if (state.shelves.isEmpty() && sections.isEmpty()) {
+            val emptyRetryFocus = remember { FocusRequester() }
+            LaunchedEffect(tabBarFocused) {
+                if (!tabBarFocused) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { emptyRetryFocus.requestFocus() }
+                }
+            }
             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                Text(tr(R.string.msg_092), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 14.sp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(tr(R.string.msg_092), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 16.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Surface(
+                        onClick = { vm.load() },
+                        modifier = Modifier
+                            .focusRequester(emptyRetryFocus)
+                            .returnToTabOnUp { onReturnToTab?.invoke() },
+                        colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent),
+                    ) {
+                        Text(tr(R.string.msg_138), color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp))
+                    }
+                }
             }
             return@FadeThrough
         }

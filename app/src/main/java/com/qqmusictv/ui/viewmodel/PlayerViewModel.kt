@@ -172,6 +172,16 @@ class PlayerViewModel @Inject constructor(
     internal var attachedSourceGeneration = -1
 
     internal var radioRetryJob: kotlinx.coroutines.Job? = null
+    private var errorRetryJob: kotlinx.coroutines.Job? = null
+    private var sessionRebuildJob: kotlinx.coroutines.Job? = null
+    private var transientRetrySongId: String? = null
+    private var transientRetryCount: Int = 0
+    private var consecutivePlaybackErrors: Int = 0
+    private var lastTrackStartWallMs: Long = 0L
+    @Volatile var lastTtffMs: Long = -1L
+        private set
+    @Volatile var sessionRebufferCount: Int = 0
+        private set
 
     /** Reserve ownership before fetching a playlist/station outside this ViewModel. */
     fun reservePlaybackRequest(): Long = beginPlaybackSelection()
@@ -192,7 +202,11 @@ class PlayerViewModel @Inject constructor(
             awaitingSongStart = null
             _state.update { it.copy(isLoading = false) }
         }
-        radioRetryJob?.cancel(); radioRetryJob = null
+        radioRetryJob?.cancel()
+        errorRetryJob?.cancel()
+        sessionRebuildJob?.cancel(); radioRetryJob = null
+        errorRetryJob?.cancel(); errorRetryJob = null
+        sessionRebuildJob?.cancel(); sessionRebuildJob = null
         prefetchJob?.cancel()
         stationJob?.cancel()
         stationJob = null
@@ -454,7 +468,17 @@ class PlayerViewModel @Inject constructor(
             val pos = player.currentPosition
             val song = _state.value.currentSong?.title ?: "?"
             webServer.addLog("EXO", "isPlaying=$isPlaying pos=${pos}ms song=$song source=${player.currentMediaItem?.mediaId} gen=$attachedSourceGeneration/$playGen preparing=${sourcePreparation.isPending} cfade=$crossfadeInProgress")
-            if (isPlaying && radioActive) radioRecoveries = 0   // live radio recovered
+            if (isPlaying) {
+                consecutivePlaybackErrors = 0
+                transientRetryCount = 0
+                transientRetrySongId = null
+                if (lastTrackStartWallMs > 0L) {
+                    lastTtffMs = (System.currentTimeMillis() - lastTrackStartWallMs).coerceAtLeast(0L)
+                    lastTrackStartWallMs = 0L
+                    webServer.addLog("METRIC", "ttff=${lastTtffMs}ms song=$song")
+                }
+                if (radioActive) radioRecoveries = 0   // live radio recovered
+            }
             _state.update { it.copy(isPlaying = isPlaying, stationLaunch = if (isPlaying && radioActive && (it.stationLaunch == null || player.currentMediaItem?.mediaId == it.stationLaunch.id)) null else it.stationLaunch) }
             // 前台 Service 保活：只有用户开启了后台播放才挂 Service（用户明确关掉后台播放时，
             // 不挂 Service 让系统可以在 Home 后回收资源）。
@@ -480,6 +504,9 @@ class PlayerViewModel @Inject constructor(
             val pos = player.currentPosition
             val dur = player.duration
             val song = _state.value.currentSong?.title ?: "?"
+            if (state == Player.STATE_BUFFERING && pos > 1_000L && player.playWhenReady) {
+                sessionRebufferCount++
+            }
             webServer.addLog("EXO", "state=$name pos=${pos}ms dur=${dur}ms song=$song source=${player.currentMediaItem?.mediaId} gen=$attachedSourceGeneration/$playGen preparing=${sourcePreparation.isPending} cfade=$crossfadeInProgress")
             // One-line audio diagnostic per track: what actually got decoded.
             if (state == Player.STATE_READY && lastFormatLoggedFor != song) {
@@ -519,8 +546,11 @@ class PlayerViewModel @Inject constructor(
                         _state.update { it.copy(isPlaying = cfExo.isPlaying) }
                         // Rebuilding the MediaSession reinits the audio output pipeline —
                         // defer it so it doesn't gap the audio right at the swap.
-                        viewModelScope.launch {
+                        val snapGen = playGen
+                        sessionRebuildJob?.cancel()
+                        sessionRebuildJob = viewModelScope.launch {
                             delay(500)
+                            if (snapGen != playGen) return@launch
                             mediaSession?.release()
                             mediaSession = buildMediaSession(player)
                         }
@@ -602,8 +632,14 @@ class PlayerViewModel @Inject constructor(
                     advanceQueue()
                     return
                 }
-                webServer.addLog("ERR", "unavailable (404) song=$song — skipping, won't retry")
+                consecutivePlaybackErrors++
+                webServer.addLog("ERR", "unavailable (404) song=$song consecutive=$consecutivePlaybackErrors — skipping")
                 toast(tr(R.string.msg_019, song))
+                if (consecutivePlaybackErrors >= 3) {
+                    webServer.addLog("ERR", "circuit breaker tripped (consecutive=$consecutivePlaybackErrors); halting queue")
+                    _state.update { it.copy(isPlaying = false, isLoading = false) }
+                    return
+                }
                 advanceQueue()
                 return
             }
@@ -615,12 +651,44 @@ class PlayerViewModel @Inject constructor(
                 // cfExo is audible; keep UI showing playing so it doesn't flash paused
                 _state.update { it.copy(isPlaying = true) }
             } else {
-                // Final give-up: nothing owned this failure — say why we skipped.
-                // Check *local* InAppWebServer, not the optional external PC proxy (serverPrefs.serverReachable).
-                // Melo runs most users on the embedded local server; only show "无法连接服务器" if that
-                // local server isn't even up — otherwise the failure is the song/network, not the server.
+                val curSong = _state.value.currentSong
+                val isTransient = error.errorCode in setOf(
+                    androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                    androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+                    androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+                )
+                if (isTransient && curSong != null && webServer.running) {
+                    if (transientRetrySongId != curSong.id) {
+                        transientRetrySongId = curSong.id
+                        transientRetryCount = 0
+                    }
+                    if (transientRetryCount < 2) {
+                        transientRetryCount++
+                        val backoffMs = if (transientRetryCount == 1) 800L else 2_000L
+                        val retryGen = playGen
+                        val retryIdx = _state.value.queueIndex
+                        webServer.addLog("ERR", "transient retry #$transientRetryCount in ${backoffMs}ms song=$song")
+                        errorRetryJob?.cancel()
+                        errorRetryJob = viewModelScope.launch {
+                            delay(backoffMs)
+                            if (retryGen == playGen && _state.value.queueIndex == retryIdx) {
+                                playQueueItem(retryIdx, skipFadeIn = true)
+                            }
+                        }
+                        return
+                    }
+                }
+                transientRetryCount = 0
+                transientRetrySongId = null
+                consecutivePlaybackErrors++
                 toast(if (webServer.running) tr(R.string.msg_020, song)
                       else tr(R.string.msg_021))
+                if (!webServer.running || consecutivePlaybackErrors >= 3) {
+                    webServer.addLog("ERR", "circuit breaker tripped (consecutive=$consecutivePlaybackErrors server=${webServer.running}); halting queue")
+                    _state.update { it.copy(isPlaying = false, isLoading = false) }
+                    return
+                }
                 advanceQueue()
             }
         }
@@ -1191,6 +1259,7 @@ class PlayerViewModel @Inject constructor(
         val uri = if (full) repo.streamUrl(song.id) else (song.previewUrl ?: repo.streamUrl(song.id))
         webServer.addLog("PLR", "playQueueItem idx=$idx song=${song.title}")
         awaitingSongStart = song.id
+        lastTrackStartWallMs = System.currentTimeMillis()
         sourcePreparation.begin(myGen)
         com.qqmusictv.media.GainProcessor.currentTrackKey = song.id   // per-track volume-leveling memory
         _state.update { it.copy(currentSong = song, song = song, queueIndex = idx, lyrics = lyricsCoordinator.cached(song.id) ?: emptyList(), motionUrl = null, progressMs = 0L, isLoading = true, isPlaying = false) }

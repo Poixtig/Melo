@@ -25,82 +25,101 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 internal fun MotionCover(url: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var ready by remember(url) { mutableStateOf(false) }
-
-    val exo = remember(url) {
-        // The motion-art master offers variants up to ~6 Mbps 1080p HEVC. That's absurd for a
-        // small square loop and it choked this MediaTek Fire TV (sustained 4-6 Mbps HEVC → visibly
-        // choppy). Cap the ladder to a small, low-bitrate rung — the cover is only ~300dp.
-        val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
-            parameters = buildUponParameters()
-                .setMaxVideoSize(640, 640)
-                .setMaxVideoBitrate(1_500_000)
-                // Muted cover loop: no audio track means no audio playback configuration, so
-                // PlayerViewModel's "another app started playing" detector can't see it.
-                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true)
-                .build()
-        }
-        androidx.media3.exoplayer.ExoPlayer.Builder(context).setTrackSelector(selector).build().apply {
-            setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
-            repeatMode = androidx.media3.common.Player.REPEAT_MODE_ALL
-            volume = 0f
-            playWhenReady = true
-            addListener(object : androidx.media3.common.Player.Listener {
-                // ready tracks an ACTUAL rendered frame, not buffer state. A buffered-but-not-yet-
-                // drawn surface is exactly when the green YUV frame shows, so gating the fade on
-                // onRenderedFirstFrame (not STATE_READY) means alpha never reveals a green surface.
-                override fun onRenderedFirstFrame() { ready = true }
-            })
-            prepare()
-        }
+    var foreground by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
+    var ready by remember(url) { mutableStateOf(false) }
+    var failed by remember(url) { mutableStateOf(false) }
+    var exo by remember { mutableStateOf<androidx.media3.exoplayer.ExoPlayer?>(null) }
 
-    // On resume from background the surface reattaches and briefly shows a green
-    // YUV frame. Reset ready=false on pause so the shutter hides it until the
-    // first decoded frame arrives.
-    DisposableEffect(lifecycleOwner, exo) {
+    DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> { ready = false; exo.pause() }
-                Lifecycle.Event.ON_RESUME -> {
-                    // Keep the shutter up (ready=false) until the decoder redraws a real frame —
-                    // onRenderedFirstFrame flips it. Never optimistically reveal the surface.
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> {
                     ready = false
-                    exo.play()
+                    foreground = true
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    ready = false
+                    foreground = false
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    ready = false
+                    exo?.pause()
                 }
                 else -> {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            exo.release()
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Release the hardware MediaCodec completely in background (ON_STOP) so MT9653/HyperOS 3
+    // does not reclaim it out from under us (0x80001013); fall back to static cover on error.
+    DisposableEffect(url, foreground, failed) {
+        if (!foreground || failed) {
+            onDispose { }
+        } else {
+            val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
+                parameters = buildUponParameters()
+                    .setMaxVideoSize(640, 640)
+                    .setMaxVideoBitrate(1_500_000)
+                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true)
+                    .build()
+            }
+            val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
+                .setEnableDecoderFallback(true)
+            val created = androidx.media3.exoplayer.ExoPlayer.Builder(context, renderersFactory)
+                .setTrackSelector(selector)
+                .build()
+                .apply {
+                    setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
+                    repeatMode = androidx.media3.common.Player.REPEAT_MODE_ALL
+                    volume = 0f
+                    playWhenReady = true
+                }
+            val listener = object : androidx.media3.common.Player.Listener {
+                override fun onRenderedFirstFrame() { ready = true }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    ready = false
+                    failed = true
+                }
+            }
+            created.addListener(listener)
+            created.prepare()
+            exo = created
+            onDispose {
+                if (exo === created) exo = null
+                ready = false
+                created.removeListener(listener)
+                created.clearVideoSurface()
+                created.stop()
+                created.release()
+            }
         }
     }
 
+    val activeExo = exo ?: return
     val alpha by animateFloatAsState(
-        if (ready) 1f else 0f,
+        if (ready && foreground) 1f else 0f,
         tween(825, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "motionFade",
     )
 
-    // PlayerView → SurfaceView: the video gets its OWN hardware overlay plane, so the GPU
-    // barely touches it. A TextureView composites the 1080p HEVC frame through the shared
-    // GPU layer every frame, fighting the DynamicBackground Screen-blend passes — that made
-    // the cover choppy on Fire TV. RESIZE_MODE_ZOOM fills the box; the black shutter + alpha
-    // fade hide the green-frame handoff instead.
-    androidx.compose.ui.viewinterop.AndroidView(
-        factory = { ctx ->
-            androidx.media3.ui.PlayerView(ctx).apply {
-                useController = false
-                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                setShutterBackgroundColor(android.graphics.Color.BLACK)
-                player = exo
-            }
-        },
-        update = { view -> view.player = exo },
-        modifier = modifier.graphicsLayer { this.alpha = alpha },
-    )
+    key(activeExo) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { ctx ->
+                androidx.media3.ui.PlayerView(ctx).apply {
+                    useController = false
+                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    setShutterBackgroundColor(0xFF0D0F14.toInt())
+                    player = activeExo
+                }
+            },
+            update = { view -> if (view.player !== activeExo) view.player = activeExo },
+            modifier = modifier.graphicsLayer { this.alpha = alpha },
+        )
+    }
 }
 
 private fun Color.hsvHue(): Float {

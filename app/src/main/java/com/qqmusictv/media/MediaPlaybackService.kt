@@ -6,9 +6,11 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 
 /**
  * 轻量前台服务：只负责挂起一个常驻通知，把进程从 "cached playing" 提升到
@@ -19,12 +21,14 @@ import androidx.core.app.NotificationCompat
  * 的必要外壳。
  *
  * 生命周期：
- *   play → startForeground()
- *   pause/stop → stopForeground() + stopSelf()
+ *   play → startForeground() (FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+ *   pause/stop → stopService() + onDestroy() stopForeground()
  *
- * 注意：Android 12+ 要求在 startForeground 之后 5s 内必须实际调用 startForeground()，
- * 否则会抛 ForegroundServiceDidNotStartInTimeException。这里 Service 启动立即调用，
- * 因为调用方（PlayerViewModel）只会在 isPlaying=true 时启动它。
+ * Android 14 (API 34) / targetSdk 35 合规：
+ * - 返回 START_NOT_STICKY 且对 intent == null 直接 stopSelf()，避免 LMKD 查杀后
+ *   系统后台重建 Service 时触发 ForegroundServiceStartNotAllowedException 或僵尸通知。
+ * - stopPlayback 使用 ctx.stopService() 而非 ctx.startService(ACTION_STOP)，避免后台
+ *   停播时触发 BackgroundServiceStartNotAllowedException 导致通知无法移除。
  */
 class MediaPlaybackService : Service() {
 
@@ -48,7 +52,6 @@ class MediaPlaybackService : Service() {
                     description = "音乐播放中"
                     setShowBadge(false)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        // 允许 TV/车载等设备在锁屏上显示控制
                         setAllowBubbles(false)
                     }
                 }
@@ -58,25 +61,30 @@ class MediaPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-                return START_NOT_STICKY
-            }
+        if (intent == null || intent.action == ACTION_STOP) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
         }
-        startForeground(NOTIF_ID, buildNotification(intent))
-        // 播放期间进程存活；如果系统极端低内存杀了它，重新拉起来也没声音（会重新 startCommand）
-        return START_STICKY
+        val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        } else {
+            0
+        }
+        runCatching {
+            ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(intent), fgsType)
+        }.onFailure {
+            stopSelf()
+        }
+        return START_NOT_STICKY
     }
 
-    private fun buildNotification(intent: Intent?): Notification {
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "正在播放"
-        val artist = intent?.getStringExtra(EXTRA_ARTIST) ?: ""
-        val album = intent?.getStringExtra(EXTRA_ALBUM) ?: ""
+    private fun buildNotification(intent: Intent): Notification {
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: "正在播放"
+        val artist = intent.getStringExtra(EXTRA_ARTIST) ?: ""
+        val album = intent.getStringExtra(EXTRA_ALBUM) ?: ""
         val contentText = if (artist.isNotEmpty()) artist else album
 
-        // 点击通知 → 打开 app
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -91,8 +99,8 @@ class MediaPlaybackService : Service() {
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(title)
             .setContentText(contentText)
-            .setOngoing(true)        // 常驻，用户无法手动滑掉
-            .setOnlyAlertOnce(true)  // 只在首次启动时提示
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
 
@@ -104,6 +112,7 @@ class MediaPlaybackService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         nm = null
         super.onDestroy()
     }
@@ -137,11 +146,9 @@ class MediaPlaybackService : Service() {
             }
         }
 
-        /** 停止前台 Service（暂停/停止播放时调用）。 */
+        /** 停止前台 Service（暂停/停止播放时调用；直接使用 stopService 避免 Android 14 后台启动受限）。 */
         fun stopPlayback(ctx: Context) {
-            val intent = Intent(ctx, MediaPlaybackService::class.java)
-                .apply { action = ACTION_STOP }
-            runCatching { ctx.startService(intent) }
+            runCatching { ctx.stopService(Intent(ctx, MediaPlaybackService::class.java)) }
         }
     }
 }

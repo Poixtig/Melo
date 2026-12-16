@@ -195,10 +195,10 @@ internal class MacTextureView(context: Context, private val clock: MacClock, pri
                 val viewWidth = surfaceWidth
                 val viewHeight = surfaceHeight
                 val requested = backgroundOutputSize(viewWidth, viewHeight, state.quality)
-                ensureOutputSurface(requested)
+                val actual = ensureOutputSurface(requested)
                 // The scene receives the full View dimensions. Only the final viewport shrinks.
                 visibleFrame = renderer.render(viewWidth, viewHeight, state, now,
-                    requested.width, requested.height)
+                    actual.width, actual.height)
                 if (reportedQuality != state.quality) {
                     NetworkLog.line("MacOutput", "quality=${state.quality.name}; pacing=display-vsync; view=${viewWidth}x$viewHeight; buffer=${requested.width}x${requested.height}")
                     reportedQuality = state.quality
@@ -241,9 +241,14 @@ internal class MacTextureView(context: Context, private val clock: MacClock, pri
             uploaded = null
         }
 
-        private fun ensureOutputSurface(size: BackgroundOutputSize) {
+        private fun ensureOutputSurface(size: BackgroundOutputSize): BackgroundOutputSize {
             val generation = surfaceGeneration
-            if (outputSize == size && outputGeneration == generation && eglSurface != EGL14.EGL_NO_SURFACE) return
+            val cached = outputSize
+            if (cached != null && outputGeneration == generation && eglSurface != EGL14.EGL_NO_SURFACE &&
+                (cached == size || (cached.width >= size.width && cached.height >= size.height &&
+                    kotlin.math.abs(cached.width - size.width) <= 64 && kotlin.math.abs(cached.height - size.height) <= 64))) {
+                return cached
+            }
             if (eglSurface != EGL14.EGL_NO_SURFACE) {
                 check(EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE,
                     EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)) { "EGL detach for resize failed" }
@@ -262,13 +267,15 @@ internal class MacTextureView(context: Context, private val clock: MacClock, pri
             val actualHeight = IntArray(1)
             check(EGL14.eglQuerySurface(display, eglSurface, EGL14.EGL_WIDTH, actualWidth, 0))
             check(EGL14.eglQuerySurface(display, eglSurface, EGL14.EGL_HEIGHT, actualHeight, 0))
-            check(actualWidth[0] == size.width && actualHeight[0] == size.height) {
-                "Unexpected EGL buffer ${actualWidth[0]}x${actualHeight[0]}, expected $size"
+            check(actualWidth[0] > 0 && actualHeight[0] > 0) {
+                "Invalid EGL buffer ${actualWidth[0]}x${actualHeight[0]}, expected $size"
             }
-            outputSize = size
+            val actualSize = BackgroundOutputSize(actualWidth[0], actualHeight[0])
+            outputSize = actualSize
             outputGeneration = generation
             reportedQuality = null
             NetworkLog.line("MacOutput", "EGL=${actualWidth[0]}x${actualHeight[0]}; context preserved; view=${surfaceWidth}x$surfaceHeight")
+            return actualSize
         }
 
         private fun destroyEgl() {
@@ -279,8 +286,8 @@ internal class MacTextureView(context: Context, private val clock: MacClock, pri
                 EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                 if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, eglSurface)
                 if (eglContext != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, eglContext)
+                // Never call eglTerminate on shared EGL_DEFAULT_DISPLAY (shared with Compose HWUI/Skia).
                 EGL14.eglReleaseThread()
-                EGL14.eglTerminate(display)
             }
             window?.release()
             window = null

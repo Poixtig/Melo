@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 
 val LocalMotionArtworkEnabled = staticCompositionLocalOf { false }
@@ -44,40 +45,60 @@ fun MotionArtwork(
         if (requested) { kotlinx.coroutines.delay(startDelayMs); settled = true }
         else settled = false
     }
-    val exo = remember(url, settled, requested, maxVideoSize) {
-        if (!settled || !requested) null else {
+    var exo by remember { mutableStateOf<ExoPlayer?>(null) }
+    var ready by remember(url, settled, requested) { mutableStateOf(false) }
+    var failed by remember(url) { mutableStateOf(false) }
+
+    DisposableEffect(url, settled, requested, maxVideoSize, failed) {
+        if (!settled || !requested || failed) {
+            onDispose { }
+        } else {
             val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
                 parameters = buildUponParameters().setMaxVideoSize(maxVideoSize, maxVideoSize)
                     .setMaxVideoBitrate(1_500_000).setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             }
-            ExoPlayer.Builder(context).setTrackSelector(selector).build().apply {
+            val renderersFactory = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+            val created = ExoPlayer.Builder(context, renderersFactory).setTrackSelector(selector).build().apply {
                 setMediaItem(MediaItem.fromUri(url))
                 repeatMode = Player.REPEAT_MODE_ALL
                 volume = 0f
                 playWhenReady = true
             }
+            val listener = object : Player.Listener {
+                override fun onRenderedFirstFrame() { ready = true }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    ready = false
+                    failed = true
+                }
+            }
+            created.addListener(listener)
+            created.prepare()
+            exo = created
+            onDispose {
+                if (exo === created) exo = null
+                ready = false
+                created.removeListener(listener)
+                created.clearVideoSurface()
+                created.release()
+            }
         }
-    }
-    var ready by remember(exo) { mutableStateOf(false) }
-    DisposableEffect(exo) {
-        val listener = object : Player.Listener {
-            override fun onRenderedFirstFrame() { ready = true }
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) { ready = false }
-        }
-        exo?.addListener(listener)
-        exo?.prepare()
-        onDispose { exo?.removeListener(listener); exo?.release() }
     }
     val alpha by animateFloatAsState(if (ready && requested) 1f else 0f, tween(480), label = "motionArt")
-    if (exo == null) return
-    key(exo) {
+    val activeExo = exo ?: return
+    key(activeExo) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { ctx -> android.view.TextureView(ctx).apply {
                 layoutParams = android.view.ViewGroup.LayoutParams(-1, -1)
                 isOpaque = false
-                exo.setVideoTextureView(this)
+                tag = activeExo
+                activeExo.setVideoTextureView(this)
             } },
-            update = { view -> exo.setVideoTextureView(view) },
+            update = { view ->
+                if (view.tag !== activeExo) {
+                    view.tag = activeExo
+                    activeExo.setVideoTextureView(view)
+                }
+            },
             modifier = modifier.graphicsLayer { this.alpha = alpha },
         )
     }
