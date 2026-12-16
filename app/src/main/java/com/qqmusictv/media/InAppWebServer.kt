@@ -316,7 +316,9 @@ class InAppWebServer @Inject constructor(
         private const val STREAM_URL_TTL_MS = 8 * 60 * 1000L
         private const val STREAM_URL_CACHE_MAX = 200
         private const val MAX_POST_BODY_BYTES = 1_048_576
-        private val LOG_TIME_FMT = ThreadLocal.withInitial { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
+        private val LOG_TIME_FMT: ThreadLocal<SimpleDateFormat> = object : ThreadLocal<SimpleDateFormat>() {
+            override fun initialValue(): SimpleDateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+        }
     }
 
     /** Exchanges the stored cookie for a fresh vkey URL, then lets the player follow the redirect. */
