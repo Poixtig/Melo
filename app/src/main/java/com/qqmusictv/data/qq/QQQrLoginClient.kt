@@ -56,7 +56,7 @@ object QQQrLoginClient {
     private const val REDIRECT_URI =
         "https://y.qq.com/portal/wx_redirect.html?login_type=1&surl=https%3A%2F%2Fy.qq.com%2F"
 
-    private val baseClient = OkHttpClient.Builder()
+    private val baseClient = com.qqmusictv.data.di.SharedHttp.baseClient.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
         .callTimeout(15, TimeUnit.SECONDS)

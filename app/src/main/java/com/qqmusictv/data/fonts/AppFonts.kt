@@ -14,7 +14,7 @@ class AppFonts private constructor(context: Context) {
     // Both .part and completed fonts live outside cacheDir; ordinary cache cleanup cannot evict them.
     internal val directory = File(context.filesDir, "fonts/noto-cjk-${FontAssets.VERSION}")
     private val store = FontFileStore(directory, FontAssets.all,
-        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+        com.qqmusictv.data.di.SharedHttp.baseClient.newBuilder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(5, TimeUnit.MINUTES).let { builder ->
                 if (android.os.Build.VERSION.SDK_INT <= 25)
                     FontTls.configure(builder, context.assets.open("certificates/isrg-root-x1.pem"))

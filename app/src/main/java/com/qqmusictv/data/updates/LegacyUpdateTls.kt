@@ -26,7 +26,7 @@ internal fun needsLegacyUpdateTls(url: String, sdk: Int): Boolean {
 }
 
 internal fun updateHttpClient(manifestUrl: String): OkHttpClient {
-    val builder = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    val builder = com.qqmusictv.data.di.SharedHttp.baseClient.newBuilder().followRedirects(false).followSslRedirects(false)
     if (needsLegacyUpdateTls(manifestUrl, Build.VERSION.SDK_INT)) {
         val trust = LegacyUpdateTrustManager(defaultTrustManager(null))
         val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }

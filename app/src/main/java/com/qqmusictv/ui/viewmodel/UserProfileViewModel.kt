@@ -23,7 +23,7 @@ class UserProfileViewModel @Inject constructor(
     private val _avatar = MutableStateFlow<String?>(null)
     val avatar: StateFlow<String?> = _avatar
     private val retry = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    private val images = OkHttpClient.Builder().callTimeout(12, TimeUnit.SECONDS).build()
+    private val images = com.qqmusictv.data.di.SharedHttp.baseClient.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
 
     init {
         viewModelScope.launch {

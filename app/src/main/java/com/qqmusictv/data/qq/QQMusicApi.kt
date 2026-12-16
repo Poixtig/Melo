@@ -28,10 +28,10 @@ data class QQUserInfo(val nick: String, val avatarUrl: String?)
 @Singleton
 class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
-        .callTimeout(10, TimeUnit.SECONDS)
+    private val client = com.qqmusictv.data.di.SharedHttp.baseClient.newBuilder()
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
         .build()
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -41,7 +41,7 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
 
     // ── Search ────────────────────────────────────────────────────────────
     suspend fun search(term: String, limit: Int = 20): QQSearchResult = withContext(Dispatchers.IO) {
-        fun query(type: Int): JSONArray {
+        fun queryResult(type: Int): Result<JSONArray> = runCatching {
             val body = JSONObject()
                 .put(
                     "req_1",
@@ -55,20 +55,30 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
                             .put("search_type", type))
                 )
                 .put("comm", comm(ct = 11))
-            val json = runCatching { postJson(MUSICU, body.toString()) }.getOrNull() ?: return JSONArray()
-            return json.optJSONObject("req_1")
+            val json = postJson(MUSICU, body.toString())
+            json.optJSONObject("req_1")
                 ?.optJSONObject("data")
                 ?.optJSONObject("body")
                 ?.optJSONObject(sectionFor(type))
                 ?.optJSONArray("list")
                 ?: JSONArray()
         }
-        return@withContext QQSearchResult(
-            songs = query(0).mapObjects(::parseSong),
-            artists = query(1).mapObjects(::parseArtist),
-            albums = query(2).mapObjects(::parseAlbumFromSearch),
-            playlists = query(3).mapObjects(::parsePlaylistFromSearch),
-        )
+        kotlinx.coroutines.coroutineScope {
+            val songsJob = kotlinx.coroutines.async { queryResult(0) }
+            val artistsJob = kotlinx.coroutines.async { queryResult(1) }
+            val albumsJob = kotlinx.coroutines.async { queryResult(2) }
+            val playlistsJob = kotlinx.coroutines.async { queryResult(3) }
+            val results = listOf(songsJob.await(), artistsJob.await(), albumsJob.await(), playlistsJob.await())
+            if (results.all { it.isFailure }) {
+                throw results.first().exceptionOrNull() ?: java.io.IOException("QQ search failed")
+            }
+            QQSearchResult(
+                songs = results[0].getOrElse { JSONArray() }.mapObjects(::parseSong),
+                artists = results[1].getOrElse { JSONArray() }.mapObjects(::parseArtist),
+                albums = results[2].getOrElse { JSONArray() }.mapObjects(::parseAlbumFromSearch),
+                playlists = results[3].getOrElse { JSONArray() }.mapObjects(::parsePlaylistFromSearch),
+            )
+        }
     }
 
     private fun sectionFor(type: Int) = when (type) {

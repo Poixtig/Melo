@@ -121,16 +121,13 @@ fun TopNavBar(
             launch { pillWidth.animateTo(rect.width, sizeMotion) }; launch { pillHeight.animateTo(rect.height, sizeMotion) }
         }
     }
-    // Fade in for 200ms, hold for 300ms, then fade out for 200ms.
+    // Keep a gentle focus border visible while the top bar owns focus so 3m viewers never lose cursor position.
     val focusBorderAlpha = remember { Animatable(0f) }
     LaunchedEffect(focusEntryId, navigationHasFocus) {
-        val visible = focusEntryId > 0 && navigationHasFocus
-        if (!visible) focusBorderAlpha.snapTo(0f)
-        if (visible) {
-            focusBorderAlpha.snapTo(0f)
-            focusBorderAlpha.animateTo(1f, tween(200, easing = LinearEasing))
-            kotlinx.coroutines.delay(300)
-            focusBorderAlpha.animateTo(0f, tween(200, easing = LinearEasing))
+        if (navigationHasFocus) {
+            focusBorderAlpha.animateTo(0.85f, tween(180, easing = LinearEasing))
+        } else {
+            focusBorderAlpha.animateTo(0f, tween(160, easing = LinearEasing))
         }
     }
 
@@ -194,7 +191,7 @@ fun TopNavBar(
                             com.qqmusictv.ui.navigation.TabMotion.selectionDuration(initialState, targetState),
                             easing = com.qqmusictv.ui.navigation.TabMotion.easing) },
                         label = "tabInk:${tab.name}",
-                    ) { target -> if (target == tab) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF000000), Color(0xFFFFFFFF)) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFEDEDF0), Color(0xCCFFFFFF)) }
+                    ) { target -> if (target == tab) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF14151A), Color(0xFFECEEF2)) else com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF52525A), Color(0xB8E6E8EC)) }
                     val glyph = when (tab) {
                         TopNavTab.NowPlaying -> Glyph.PLAY
                         TopNavTab.Browse -> Glyph.ALBUM

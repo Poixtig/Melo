@@ -41,7 +41,7 @@ class AppUpdates(
     private val context: Context,
     private val manifestUrl: String = "https://raw.githubusercontent.com/Poixtig/Melo/main/latest.json"
 ) {
-    private val baseClient = OkHttpClient.Builder()
+    private val baseClient = com.qqmusictv.data.di.SharedHttp.baseClient.newBuilder()
         .followRedirects(true)
         .build()
 

@@ -49,7 +49,7 @@ object NetworkModule {
             resp
         }
 
-        return OkHttpClient.Builder()
+        return SharedHttp.baseClient.newBuilder()
             .addInterceptor(serverUrlInterceptor)
             .addInterceptor(netLogInterceptor)
             .build()
@@ -62,4 +62,16 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideRadioSource(): RadioSource = RadioSourceImpl()
+}
+
+/** Process-wide shared OkHttp pool/dispatcher to avoid multiplying threads in 32-bit TV processes. */
+object SharedHttp {
+    val baseClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectionPool(okhttp3.ConnectionPool(8, 5, java.util.concurrent.TimeUnit.MINUTES))
+            .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
 }

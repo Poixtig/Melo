@@ -41,7 +41,7 @@ fun AlbumCard(album: Album, size: Int = 130, onClick: () -> Unit, onLongClick: (
         modifier = modifier.width(size.dp)
             .onFocusChanged { focused = it.isFocused || it.hasFocus },
         // Use the original 8% focus enlargement plus 10% of that enlargement; no outline or shadow.
-        scale = CardDefaults.scale(focusedScale = 1.088f, pressedScale = 0.96f),
+        scale = CardDefaults.scale(focusedScale = 1.06f, pressedScale = 0.96f),
         glow  = CardDefaults.glow(
             glow = Glow.None, focusedGlow = Glow.None, pressedGlow = Glow.None
         ),
@@ -79,16 +79,18 @@ fun AlbumCard(album: Album, size: Int = 130, onClick: () -> Unit, onLongClick: (
             Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
                 Text(
                     text  = album.title,
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)),
+                    color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFEAECEF)),
                     letterSpacing = (-0.1).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text  = album.artistName,
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
                     color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

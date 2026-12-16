@@ -59,10 +59,10 @@ object NeteaseEngine {
     private val _accountRevision = kotlinx.coroutines.flow.MutableStateFlow(0L)
     val accountRevision: kotlinx.coroutines.flow.StateFlow<Long> = _accountRevision
 
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
-        .callTimeout(10, TimeUnit.SECONDS)
+    private val http: OkHttpClient = com.qqmusictv.data.di.SharedHttp.baseClient.newBuilder()
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 

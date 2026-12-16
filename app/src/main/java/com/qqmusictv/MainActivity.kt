@@ -26,15 +26,22 @@ class MainActivity : ComponentActivity() {
         // the public API; regular playback never remains a translucent activity.
         if (Build.VERSION.SDK_INT >= 31) setTheme(R.style.Theme_QQMusicTv_Runtime)
         super.onCreate(savedInstanceState)
-        // Ask for the fastest mode at the current resolution; Android may choose otherwise.
+        // Prefer stable 60Hz at current resolution on TV displays (e.g. 4K@144Hz Mini LED + Mali-G52 MC1)
+        // to preserve a 16.67ms frame budget and avoid HDMI/TCON refresh-rate switch black flashes.
         @Suppress("DEPRECATION")
         val display = windowManager.defaultDisplay
         val currentMode = display.mode
-        val preferred = display.supportedModes
-            .filter { it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight }
-            .maxByOrNull { it.refreshRate }
-        if (preferred != null) {
-            window.attributes = window.attributes.apply { preferredDisplayModeId = preferred.modeId }
+        if (currentMode.refreshRate > 62f) {
+            val preferred60 = display.supportedModes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight &&
+                        it.refreshRate in 59f..61f
+                }
+                .maxByOrNull { it.refreshRate }
+            if (preferred60 != null) {
+                window.attributes = window.attributes.apply { preferredDisplayModeId = preferred60.modeId }
+            }
         }
         applyImmersiveWindow()
         if (Build.VERSION.SDK_INT >= 31) {

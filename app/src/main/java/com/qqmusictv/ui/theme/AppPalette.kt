@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.luminance
  * artwork and player retain their own colors.
  */
 object AppPalette {
-    var isDark by mutableStateOf(false)
+    var isDark by mutableStateOf(true)
         private set
     var reduceTransparency by mutableStateOf(false)
         private set
@@ -21,7 +21,7 @@ object AppPalette {
 
     fun load(context: Context) {
         val sp = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
-        isDark = sp.getBoolean("dark", false)
+        isDark = sp.getBoolean("dark", true)
         reduceTransparency = sp.getBoolean("reduce_transparency", false)
         reduceMotion = sp.getBoolean("reduce_motion", false)
     }
@@ -43,7 +43,7 @@ object AppPalette {
 
     fun adaptive(light: Color, dark: Color): Color = if (isDark) dark else light
     // tvOS 26 Sec 2.3 & 4.2: never pure #000000 or #FFFFFF under Liquid Glass / HDR displays
-    val background get() = adaptive(Color(0xFFF2F3F7), Color(0xFF0B0C10))
+    val background get() = adaptive(Color(0xFFF2F3F7), Color(0xFF0D0F14))
     val primary get() = adaptive(Color(0xFF1D1D1F), Color(0xFFF0F0F5))
     // WCAG AA (>= 5.6:1 on light surface/selected, >= 8.5:1 on dark surface)
     val secondary get() = adaptive(Color(0xFF5A5A60), Color(0xFFB5B5BC))
