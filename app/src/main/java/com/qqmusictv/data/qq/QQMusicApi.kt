@@ -1,6 +1,8 @@
 package com.qqmusictv.data.qq
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -63,11 +65,11 @@ class QQMusicApi @Inject constructor(private val cookies: QQCookieStore) {
                 ?.optJSONArray("list")
                 ?: JSONArray()
         }
-        kotlinx.coroutines.coroutineScope {
-            val songsJob = kotlinx.coroutines.async { queryResult(0) }
-            val artistsJob = kotlinx.coroutines.async { queryResult(1) }
-            val albumsJob = kotlinx.coroutines.async { queryResult(2) }
-            val playlistsJob = kotlinx.coroutines.async { queryResult(3) }
+        coroutineScope {
+            val songsJob = async { queryResult(0) }
+            val artistsJob = async { queryResult(1) }
+            val albumsJob = async { queryResult(2) }
+            val playlistsJob = async { queryResult(3) }
             val results = listOf(songsJob.await(), artistsJob.await(), albumsJob.await(), playlistsJob.await())
             if (results.all { it.isFailure }) {
                 throw results.first().exceptionOrNull() ?: java.io.IOException("QQ search failed")

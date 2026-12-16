@@ -16,9 +16,7 @@ import java.util.Locale
  */
 object CrashReporter {
     private const val FILE = "crash.log"
-    private const val DELIMITER = "
---- CRASH_ENTRY ---
-"
+    private const val DELIMITER = "\n--- CRASH_ENTRY ---\n"
     private const val MAX_ENTRIES = 5
     private const val MAX_BYTES = 64 * 1024
 
