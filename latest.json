@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.14",
-  "versionCode": 36,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.14/Melo-v0.4.14-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.14/Melo-v0.4.14-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.14",
-  "notes": "Melo v0.4.14（全二级页面错误/空态 TV 焦点闭环与 Mini LED 背景统一）：\n1. 艺人详情页、分类页与流派页的异常/空态均补齐自动落焦“重试”按钮与上键返回顶栏支持，消除弱网下的遥控器焦点丢失死路；\n2. 艺人详情页与分类页移除残留硬编码纯白/纯黑底色，统一接入 AppPalette.background（#0D0F14 防光晕深灰 / #F4F5F7 柔白）。"
+  "versionName": "0.4.15",
+  "versionCode": 37,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.15/Melo-v0.4.15-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.15/Melo-v0.4.15-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.15",
+  "notes": "Melo v0.4.15（Mini LED 歌词防光晕光学收口与专辑详情异常焦点闭环）：\n1. 播放页歌词主色由纯白 #FFFFFF 收敛为柔光灰白 #E6E9F0，非投影动态/纯暗背景底色抬升至 #0B0D12，抑制夜间 Mini LED 高亮分区光晕；\n2. 歌单详情与媒体库列表移除最后 3 处残留硬编码底色，全仓统一接入 AppPalette.background；\n3. 专辑详情页在专辑元数据加载失败（album == null）时新增自动落焦“重试”按钮与上键返回顶栏支持。"
 }

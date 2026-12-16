@@ -14,6 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.qqmusictv.ui.components.returnToTabOnUp
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.graphics.Color
@@ -64,7 +67,37 @@ fun AlbumDetailScreen(
             return@FadeThrough
         }
 
-        val album = state.album ?: return@FadeThrough
+        val album = state.album
+        if (album == null) {
+            val retryFocus = remember { FocusRequester() }
+            LaunchedEffect(tabBarFocused) {
+                if (!tabBarFocused) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { retryFocus.requestFocus() }
+                }
+            }
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(tr(R.string.msg_010), color = com.qqmusictv.ui.theme.AppPalette.secondary, fontSize = 15.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Surface(
+                        onClick = { vm.retry() },
+                        modifier = Modifier
+                            .focusRequester(retryFocus)
+                            .returnToTabOnUp { onReturnToTab?.invoke() },
+                        colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent),
+                    ) {
+                        Text(
+                            tr(R.string.msg_138),
+                            color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent),
+                            fontSize = 15.sp,
+                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+            return@FadeThrough
+        }
         var menuSong by remember { mutableStateOf<Song?>(null) }
     var menuFromRemote by remember { mutableStateOf(false) }
         var addToSong by remember { mutableStateOf<Song?>(null) }

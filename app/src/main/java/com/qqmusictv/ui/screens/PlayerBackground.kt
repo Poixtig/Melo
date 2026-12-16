@@ -132,7 +132,7 @@ internal fun BoxScope.NextUpToast(progressState: androidx.compose.runtime.State<
 private fun DynamicBackground(artworkUrlTemplate: String?, songKey: String, beatAnalyzer: com.qqmusictv.media.BeatAnalyzer, beatMultiplier: Float = 1f, mode: NowPlayingBackground = NowPlayingBackground.DYNAMIC, playing: Boolean = true, orbSpeed: Float = 1f, reduceMotion: Boolean = false, lowPower: Boolean = false) {
     // BLACK: plain black, no blobs, no beat. Nothing else to compute.
     if (mode == NowPlayingBackground.BLACK) {
-        Box(Modifier.fillMaxSize().background(Color.Black))
+        Box(Modifier.fillMaxSize().background(Color(0xFF0B0D12)))
         return
     }
     val projector = mode == NowPlayingBackground.PROJECTOR
@@ -183,7 +183,7 @@ private fun DynamicBackground(artworkUrlTemplate: String?, songKey: String, beat
 
     // PROJECTOR uses TRUE black; a projector throws light on a wall, so the near-black #050505 lift
     // that stops a panel crushing shadows becomes a visible grey rectangle instead.
-    Box(Modifier.fillMaxSize().background(if (projector) Color.Black else Color(0xFF050505))) {
+    Box(Modifier.fillMaxSize().background(if (projector) Color.Black else Color(0xFF0B0D12))) {
         Box(Modifier.fillMaxSize().drawBehind {
             val w = size.width; val h = size.height
             // Deferred reads — this is the draw phase, so these re-run per frame without recomposing.

@@ -149,7 +149,7 @@ internal fun FullScreenLyrics(
                     SongInfoFocusSurface(chromeAlpha = ctlAlpha, onClick = onSongInfoClick, compact = true) {
                         Column {
                             Text(song.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+                                style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE6E9F0)))
                             Text(song.artistName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 14.sp, color = PlayerSecondaryColor))
                         }
@@ -185,7 +185,7 @@ internal fun FullScreenLyrics(
             Box(Modifier.widthIn(max = landscapeTitleWidth)) {
                 SongInfoFocusSurface(chromeAlpha = ctlAlpha, onClick = onSongInfoClick, compact = true) {
                     Column {
-                        Text(song.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Clip, style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+                        Text(song.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Clip, style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE6E9F0)))
                         Text(song.artistName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Clip, style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = 14.sp, color = PlayerSecondaryColor))
                     }
                 }
@@ -457,7 +457,7 @@ internal fun LyricsPanel(
             if (unsynced) {
                 Text(
                     line.text,
-                    style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = (32f * fontScale).sp, lineHeight = (44f * fontScale).sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.40f)),
+                    style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = (32f * fontScale).sp, lineHeight = (44f * fontScale).sp, fontWeight = FontWeight.Bold, color = Color(0xFFE6E9F0).copy(alpha = 0.40f)),
                     modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
                 )
             } else {
@@ -487,8 +487,8 @@ private fun WordWipeLine(
     fontSize: androidx.compose.ui.unit.TextUnit = 32.sp,
     lineHeight: androidx.compose.ui.unit.TextUnit = 44.sp,
     weight: FontWeight = FontWeight.Bold,
-    sungColor: Color = Color.White,
-    unsungColor: Color = Color.White.copy(alpha = 0.40f),
+    sungColor: Color = Color(0xFFE6E9F0),
+    unsungColor: Color = Color(0xFFE6E9F0).copy(alpha = 0.40f),
 ) {
     val wordRanges = remember(text, words) {
         var cursor = 0
@@ -587,9 +587,9 @@ internal fun LyricLineRow(
                 } else {
                     // Inactive sentences are pure white; only the animated row alpha dims them.
                     val style = when {
-                        isActive -> TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = (32f * fontScale).sp, fontWeight = FontWeight.Bold, lineHeight = (44f * fontScale).sp, letterSpacing = (-0.4).sp, color = Color.White)
-                        isPast   -> TextStyle(fontFamily = LocalTextStyle.current.fontFamily, color = Color.White, fontSize = (32f * fontScale).sp, fontWeight = FontWeight.Bold, lineHeight = (44f * fontScale).sp, letterSpacing = (-0.2).sp)
-                        else     -> TextStyle(fontFamily = LocalTextStyle.current.fontFamily, color = Color.White, fontSize = (32f * fontScale).sp, fontWeight = FontWeight.Bold, lineHeight = (44f * fontScale).sp, letterSpacing = (-0.2).sp)
+                        isActive -> TextStyle(fontFamily = LocalTextStyle.current.fontFamily, fontSize = (32f * fontScale).sp, fontWeight = FontWeight.Bold, lineHeight = (44f * fontScale).sp, letterSpacing = (-0.4).sp, color = Color(0xFFE6E9F0))
+                        isPast   -> TextStyle(fontFamily = LocalTextStyle.current.fontFamily, color = Color(0xFFE6E9F0), fontSize = (32f * fontScale).sp, fontWeight = FontWeight.Bold, lineHeight = (44f * fontScale).sp, letterSpacing = (-0.2).sp)
+                        else     -> TextStyle(fontFamily = LocalTextStyle.current.fontFamily, color = Color(0xFFE6E9F0), fontSize = (32f * fontScale).sp, fontWeight = FontWeight.Bold, lineHeight = (44f * fontScale).sp, letterSpacing = (-0.2).sp)
                     }
                     Text(text = AnnotatedString(line.text), style = style)
                 }
@@ -615,8 +615,8 @@ internal fun LyricLineRow(
                                 text = bg.text, words = bg.words, activeIdx = bgActiveIdx, progressMs = bgProgress,
                                 live = bgLive,
                                 fontSize = 19.sp, lineHeight = 24.sp, weight = FontWeight.SemiBold,
-                                sungColor = Color.White,
-                                unsungColor = Color.White.copy(alpha = if (isActive) 0.40f else 1f),
+                                sungColor = Color(0xFFE6E9F0),
+                                unsungColor = Color(0xFFE6E9F0).copy(alpha = if (isActive) 0.40f else 1f),
                             )
                         } else {
                             Text(
@@ -624,7 +624,7 @@ internal fun LyricLineRow(
                                 style = TextStyle(fontFamily = LocalTextStyle.current.fontFamily, 
                                     fontSize = 19.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color.White.copy(alpha = if (!isActive || bgLive) 1f else 0.40f),
+                                    color = Color(0xFFE6E9F0).copy(alpha = if (!isActive || bgLive) 1f else 0.40f),
                                 ),
                             )
                         }
@@ -641,7 +641,7 @@ internal fun MarqueeText(
     modifier: Modifier = Modifier,
     fontSize: androidx.compose.ui.unit.TextUnit = 16.sp,
     fontWeight: FontWeight = FontWeight.Normal,
-    color: Color = Color.White,
+    color: Color = Color(0xFFE6E9F0),
     /** Tracking is size-specific: large text reads too loose at 0, so tighten it. */
     letterSpacing: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
 ) {

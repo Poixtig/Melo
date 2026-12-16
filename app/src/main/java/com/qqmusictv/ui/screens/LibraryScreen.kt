@@ -392,7 +392,7 @@ internal fun SortBar(
 
     // Round ⇅ sort button, right-aligned — matches the playlist detail's sort control.
     Row(
-        modifier = Modifier.fillMaxWidth().returnToTabOnUp(onReturnToTab).background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012))).padding(start = 32.dp, top = 10.dp, bottom = 10.dp),
+        modifier = Modifier.fillMaxWidth().returnToTabOnUp(onReturnToTab).background(com.qqmusictv.ui.theme.AppPalette.background).padding(start = 32.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -44,10 +44,18 @@ class AlbumDetailViewModel @Inject constructor(
     private val songListType  = Types.newParameterizedType(List::class.java, Song::class.java)
     private val albumListType = Types.newParameterizedType(List::class.java, Album::class.java)
 
+    private var loadJob: kotlinx.coroutines.Job? = null
+
     init { if (albumId.isNotEmpty()) load() }
 
+    fun retry() {
+        if (albumId.isNotEmpty()) load()
+    }
+
     private fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        _state.update { it.copy(isLoading = true, error = null) }
+        loadJob = viewModelScope.launch {
             val cached = withContext(Dispatchers.IO) { readCache(albumId) }
             if (cached != null) _state.value = cached.copy(isLoading = true)
             try {

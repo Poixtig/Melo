@@ -119,7 +119,7 @@ fun PlaylistDetailScreen(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012)))) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(com.qqmusictv.ui.theme.AppPalette.background)) {
     val inset = pageHorizontalInset
     val contentWidth = (maxWidth - inset * 2).coerceAtLeast(0.dp)
     val artworkWidth = 244.dp.coerceAtMost(contentWidth * 0.38f)
@@ -180,7 +180,7 @@ fun PlaylistDetailScreen(
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth().returnToTabOnUp(onReturnToTab)
-                                    .background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012)))
+                                    .background(com.qqmusictv.ui.theme.AppPalette.background)
                                     .padding(vertical = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
