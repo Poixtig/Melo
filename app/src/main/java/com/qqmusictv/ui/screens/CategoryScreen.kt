@@ -52,7 +52,6 @@ fun CategoryScreen(
     modifier: Modifier = Modifier,
     onReturnToTab: (() -> Unit)? = null,
     tabBarFocused: Boolean = false,
-    onRetry: () -> Unit = {},
 ) {
     val vm: CategoryViewModel = hiltViewModel()
     val state by vm.state.collectAsState()
@@ -73,6 +72,7 @@ internal fun CategoryContent(
     modifier: Modifier = Modifier,
     onReturnToTab: (() -> Unit)? = null,
     tabBarFocused: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     val listState = rememberTabAwareListState(tabBarFocused)
     FadeThrough(state, modifier = modifier.fillMaxSize(), contentKey = { when { it.isLoading -> "loading"; it.error != null -> "error"; else -> "content" } }) { state ->
