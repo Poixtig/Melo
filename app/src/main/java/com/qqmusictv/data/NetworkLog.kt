@@ -5,8 +5,10 @@ import java.util.*
 
 object NetworkLog {
     private val entries = ArrayDeque<String>(500)
-    private val HOST_PREFIX_REGEX = HOST_PREFIX_REGEX
-    private val TIME_FMT = ThreadLocal.withInitial { SimpleDateFormat("HH:mm:ss", Locale.US) }
+    private val HOST_PREFIX_REGEX: Regex = Regex("^https?://[^/]+")
+    private val TIME_FMT: ThreadLocal<SimpleDateFormat> = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
+    }
 
     /** Live sink for each new line — the web server wires this to stream network logs on :8081/SSE. */
     @Volatile var listener: ((String) -> Unit)? = null
