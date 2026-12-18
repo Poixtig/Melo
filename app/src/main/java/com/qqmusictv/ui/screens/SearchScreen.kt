@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.itemsIndexed
 import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import com.qqmusictv.ui.viewmodel.PlayerViewModel
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.qqmusictv.ui.components.returnToTabOnUp
@@ -52,11 +53,26 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
     val listState = rememberTabAwareListState(tabBarFocused)
     val state by vm.state.collectAsState()
     val recents by vm.recentSearches.collectAsState()
+    val activeSongIdFlow = remember(playerVm) {
+        kotlinx.coroutines.flow.flow {
+            var last: String? = "__INIT__"
+            playerVm.state.collect { st ->
+                val cur = st.currentSong?.id
+                if (cur != last) { last = cur; emit(cur) }
+            }
+        }
+    }
+    val activeSongId by activeSongIdFlow.collectAsState(initial = playerVm.state.value.currentSong?.id)
+    var pendingSongId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeSongId) {
+        if (pendingSongId != null && activeSongId == pendingSongId) pendingSongId = null
+    }
     val focusRequester = remember { FocusRequester() }
     // Keyboard only opens once the user explicitly selects the search box —
     // otherwise entering the tab auto-focuses the field and pops the IME.
-    var editing by remember { mutableStateOf(false) }
+    var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var menuSong by remember { mutableStateOf<com.qqmusictv.data.model.Song?>(null) }
+    var addToSong by remember { mutableStateOf<com.qqmusictv.data.model.Song?>(null) }
     // Same guard the other screens use: the OK release that ends a long-press would
     // otherwise land on the first menu item the moment it takes focus.
     var clickBlocked by remember { mutableStateOf(false) }
@@ -105,92 +121,108 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
         }
         Spacer(Modifier.height(10.dp))
 
-        if (editing) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .fillMaxWidth()
+                .padding(horizontal = pageHorizontalInset)
+                .returnToTabOnUp(onReturnToTab)
+                // Track focus on the entire search bar group (field + clear button) so moving
+                // RIGHT to Clear does not prematurely exit editing mode.
+                .onFocusChanged {
+                    if (editing) {
+                        if (it.hasFocus) hasFocused = true
+                        else if (hasFocused) closeEditor()
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (editing) {
                 com.qqmusictv.ui.navigation.ReturnFocusLayer {
-            Row(
-                modifier = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().padding(horizontal = pageHorizontalInset).height(56.dp)
-                    .background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225)), RoundedCornerShape(50))
-                    .padding(horizontal = 22.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.SEARCH,
-                    size = 20.dp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
-                Spacer(Modifier.width(12.dp))
-                BasicTextField(
-                    value = state.query, onValueChange = vm::onQueryChange,
-                    textStyle = TextStyle(color = com.qqmusictv.ui.theme.AppPalette.primary, fontSize = 18.sp),
-                    cursorBrush = SolidColor(com.qqmusictv.ui.theme.AppPalette.accent), singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        imeAction = androidx.compose.ui.text.input.ImeAction.Search,
-                    ),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                        onSearch = { vm.commitSearch(); closeEditor() },
-                        onDone = { vm.commitSearch(); closeEditor() },
-                    ),
-                    modifier = Modifier.weight(1f).focusRequester(focusRequester)
-                        // Only close once it has actually held focus: onFocusChanged
-                        // fires with isFocused=false on mount, before the
-                        // FocusRequester runs, which closed the editor instantly.
-                        .onFocusChanged {
-                            if (it.isFocused) hasFocused = true
-                            else if (hasFocused && editing) editing = false
-                        },
-                    decorationBox = { inner ->
-                        if (state.query.isEmpty()) Text(tr(R.string.msg_152), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 18.sp)
-                        inner()
-                    }
-                )
-                if (state.query.isNotEmpty()) {
-                    Surface(
-                        onClick = { vm.onQueryChange(""); runCatching { focusRequester.requestFocus() } },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-                        colors = com.qqmusictv.ui.components.contentActionColors(Color.Transparent),
-                        border = com.qqmusictv.ui.components.contentActionBorder(RoundedCornerShape(50)),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .background(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225)), RoundedCornerShape(50))
+                            .padding(horizontal = 22.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                            com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.CLOSE, size = 13.dp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-                        }
-                    }
-                }
-            }
-        }
-            } else {
-            Row(
-                modifier = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().padding(horizontal = pageHorizontalInset).returnToTabOnUp(onReturnToTab),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Surface(
-                    onClick = { editing = true },
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-                    colors = com.qqmusictv.ui.components.contentActionColors(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225))),
-                    border = com.qqmusictv.ui.components.contentActionBorder(RoundedCornerShape(50)),
-                    modifier = Modifier.weight(1f).height(56.dp),
-                ) {
-                    Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.SEARCH,
-                            size = 20.dp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)))
-                        Text(
-                            state.query.ifEmpty { tr(R.string.msg_153) },
-                            color = if (state.query.isEmpty()) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)) else com.qqmusictv.ui.theme.AppPalette.primary,
-                            fontSize = 18.sp,
+                        com.qqmusictv.ui.components.Icon(
+                            com.qqmusictv.ui.components.Glyph.SEARCH,
+                            size = 20.dp,
+                            color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        BasicTextField(
+                            value = state.query,
+                            onValueChange = vm::onQueryChange,
+                            textStyle = TextStyle(color = com.qqmusictv.ui.theme.AppPalette.primary, fontSize = 18.sp),
+                            cursorBrush = SolidColor(com.qqmusictv.ui.theme.AppPalette.accent),
+                            singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+                            ),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                onSearch = { vm.commitSearch(); closeEditor() },
+                                onDone = { vm.commitSearch(); closeEditor() },
+                            ),
+                            modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                            decorationBox = { inner ->
+                                if (state.query.isEmpty()) Text(
+                                    tr(R.string.msg_152),
+                                    color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)),
+                                    fontSize = 18.sp,
+                                )
+                                inner()
+                            },
                         )
                     }
                 }
-                if (state.query.isNotEmpty()) {
+            } else {
                     Surface(
-                        onClick = { vm.onQueryChange("") },
+                        onClick = { editing = true },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
                         colors = com.qqmusictv.ui.components.contentActionColors(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225))),
                         border = com.qqmusictv.ui.components.contentActionBorder(RoundedCornerShape(50)),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.weight(1f).height(56.dp),
                     ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            com.qqmusictv.ui.components.Icon(com.qqmusictv.ui.components.Glyph.CLOSE, size = 14.dp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+                        Row(
+                            Modifier.fillMaxSize().padding(horizontal = 22.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            com.qqmusictv.ui.components.Icon(
+                                com.qqmusictv.ui.components.Glyph.SEARCH,
+                                size = 20.dp,
+                                color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)),
+                            )
+                            Text(
+                                state.query.ifEmpty { tr(R.string.msg_153) },
+                                color = if (state.query.isEmpty()) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)) else com.qqmusictv.ui.theme.AppPalette.primary,
+                                fontSize = 18.sp,
+                            )
                         }
+                    }
+                }
+            if (state.query.isNotEmpty()) {
+                Surface(
+                    onClick = {
+                        vm.onQueryChange("")
+                        if (editing) runCatching { focusRequester.requestFocus() }
+                    },
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                    colors = com.qqmusictv.ui.components.contentActionColors(com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF5F5F7), Color(0xFF222225))),
+                    border = com.qqmusictv.ui.components.contentActionBorder(RoundedCornerShape(50)),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        com.qqmusictv.ui.components.Icon(
+                            com.qqmusictv.ui.components.Glyph.CLOSE,
+                            size = 14.dp,
+                            color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)),
+                        )
                     }
                 }
             }
@@ -204,8 +236,10 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
             val actions = buildList {
                 add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.PLAY_NEXT, tr(R.string.msg_128)) { if (!clickBlocked) { playerVm.playNext(ms); menuSong = null } })
                 add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.QUEUE_ADD, tr(R.string.msg_129)) { if (!clickBlocked) { playerVm.addToQueue(ms); menuSong = null } })
+                add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.RADIO, tr(R.string.msg_147)) { if (!clickBlocked) { playerVm.createSongStation(ms); menuSong = null } })
+                add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.ADD_TO, tr(R.string.msg_148)) { if (!clickBlocked) { addToSong = ms; menuSong = null } })
                 if (ms.artistId != null) add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.ARTIST, tr(R.string.msg_132), dividerBefore = true) { if (!clickBlocked) { onArtistClick(ms.artistId); menuSong = null } })
-                if (ms.albumId != null) add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.ALBUM, tr(R.string.msg_133)) { if (!clickBlocked) { onAlbumClick(ms.albumId); menuSong = null } })
+                if (ms.albumId != null) add(com.qqmusictv.ui.components.TvMenuAction(com.qqmusictv.ui.components.Glyph.ALBUM, tr(R.string.msg_133), dividerBefore = ms.artistId == null) { if (!clickBlocked) { onAlbumClick(ms.albumId); menuSong = null } })
             }
             com.qqmusictv.ui.components.TvAnchoredMenuDialog(
                 title = ms.title,
@@ -214,21 +248,37 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                 onDismiss = { menuSong = null },
             )
         }
+        FadeThrough(addToSong, contentKey = { it?.id }) { retained ->
+            retained?.let { s ->
+                com.qqmusictv.ui.components.AddToDialog(playerVm, s, onDismiss = { addToSong = null })
+            }
+        }
         Spacer(Modifier.height(16.dp))
 
-        FadeThrough(state, modifier = Modifier.weight(1f).fillMaxWidth(), contentKey = { when { it.isLoading -> "loading"; it.error != null -> "error"; it.selectedGenreId != null -> "genre-${it.selectedGenreId}-${it.genreLoading}"; it.query.isBlank() -> "browse-${it.categories.isNotEmpty()}"; it.results != null -> "results"; else -> "empty" } }) { state ->
+        FadeThrough(state, modifier = Modifier.weight(1f).fillMaxWidth(), contentKey = { when {
+            it.isLoading && it.results == null -> "loading"
+            it.error != null && it.results == null -> "error"
+            it.selectedGenreId != null -> "genre-${it.selectedGenreId}-${it.genreLoading}"
+            it.query.isBlank() -> "browse-${it.categories.isNotEmpty()}"
+            it.results != null -> "results"
+            else -> "empty"
+        } }) { state ->
             when {
-                state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
-                }
+                state.isLoading && state.results == null -> SearchResultsSkeleton()
                 state.results != null && (state.results!!.songs.isNotEmpty() || state.results!!.albums.isNotEmpty() || state.results!!.artists.isNotEmpty() || state.results!!.playlists.isNotEmpty() || state.results!!.curators.isNotEmpty()) -> {
                     val results = state.results!!
                     val albumColumns = (((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - pageHorizontalInset * 2 + 16.dp) / 126.dp).toInt()).coerceIn(1, 7)
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(24.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 102.dp)) {
+                    Box(Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (state.isLoading) 0.48f else 1f },
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 102.dp),
+                    ) {
                         // Top Results — the strongest hit of each kind up front, the way the service leads
                         // its search page. Editorial playlists first (what the user missed), then artist,
                         // album and the #1 song, so the best match is one focus move away.
-                        item {
+                        item(key = "top_results_section", contentType = "rail_section") {
                             Text(tr(R.string.msg_154), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.qqmusictv.ui.theme.AppPalette.primary, modifier = Modifier.padding(start = pageHorizontalInset, end = pageHorizontalInset, bottom = 10.dp))
                             // contentPadding (not Modifier.padding) so a focused, scaled card can scroll
                             // fully into view and its halo isn't sliced at the row edges.
@@ -284,7 +334,7 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                             }
                         }
                         if (results.curators.isNotEmpty()) {
-                            item {
+                            item(key = "curators_section", contentType = "rail_section") {
                                 Text(tr(R.string.msg_155), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.qqmusictv.ui.theme.AppPalette.primary, modifier = Modifier.padding(start = pageHorizontalInset, end = pageHorizontalInset, bottom = 10.dp))
                                 LazyRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = pageHorizontalInset, vertical = 12.dp)) {
                                     items(results.curators, key = { it.id }) { cur ->
@@ -294,7 +344,7 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                             }
                         }
                         if (results.playlists.isNotEmpty()) {
-                            item {
+                            item(key = "playlists_section", contentType = "rail_section") {
                                 Text(tr(R.string.msg_069), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.qqmusictv.ui.theme.AppPalette.primary, modifier = Modifier.padding(start = pageHorizontalInset, end = pageHorizontalInset, bottom = 10.dp))
                                 LazyRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = pageHorizontalInset, vertical = 12.dp)) {
                                     items(results.playlists, key = { it.id }) { pl ->
@@ -304,7 +354,7 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                             }
                         }
                         if (results.artists.isNotEmpty()) {
-                            item {
+                            item(key = "artists_section", contentType = "rail_section") {
                                 Text(tr(R.string.msg_071), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.qqmusictv.ui.theme.AppPalette.primary, modifier = Modifier.padding(start = pageHorizontalInset, end = pageHorizontalInset, bottom = 10.dp))
                                 LazyRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = pageHorizontalInset, vertical = 12.dp)) {
                                     items(results.artists, key = { it.id }) { artist ->
@@ -339,48 +389,69 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                         }
                         // Two columns of compact rows — a TV is wide, one column wasted it.
                         if (results.songs.isNotEmpty()) {
-                            item {
+                            item(key = "songs_heading", contentType = "section_heading") {
                                 Text(tr(R.string.msg_068), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.qqmusictv.ui.theme.AppPalette.primary, modifier = Modifier.padding(start = pageHorizontalInset, end = pageHorizontalInset, bottom = 8.dp))
                             }
                             val rows = results.songs.chunked(2)
-                            itemsIndexed(rows, key = { _, r -> r.first().id }) { rowIdx, row ->
+                            itemsIndexed(rows, key = { _, r -> "pair-${r.first().id}-${r.getOrNull(1)?.id ?: "none"}" }, contentType = { _, _ -> "song_pair" }) { rowIdx, row ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = pageHorizontalInset).padding(bottom = 4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     row.forEachIndexed { colIdx, song ->
                                         val flatIdx = rowIdx * 2 + colIdx
+                                        val isActiveSong = (pendingSongId ?: activeSongId) == song.id
                                         Surface(
-                                            onClick = { playerVm.playAlbum(results.songs, flatIdx) },
-                                            onLongClick = { menuFromRemote=false;menuSong = song; clickBlocked = true },
-                                            onContextMenu = {menuFromRemote=true;clickBlocked=false;menuSong=song},
-                                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
+                                            onClick = {
+                                                pendingSongId = song.id
+                                                playerVm.playAlbum(results.songs, flatIdx)
+                                            },
+                                            onLongClick = { menuFromRemote = false; menuSong = song; clickBlocked = true },
+                                            onContextMenu = { menuFromRemote = true; clickBlocked = false; menuSong = song },
+                                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
                                             colors = ClickableSurfaceDefaults.colors(
-                                                containerColor = Color.Transparent,
-                                                focusedContainerColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF38383D)),
+                                                containerColor = if (isActiveSong) com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF0F0F5), Color(0xFF1A1D24)) else Color.Transparent,
+                                                focusedContainerColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF282C35)),
                                             ),
-                                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
+                                            border = com.qqmusictv.ui.components.contentActionBorder(RoundedCornerShape(8.dp)),
+                                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.015f),
                                             modifier = Modifier.weight(1f),
                                         ) {
                                             Row(
-                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
                                                 AsyncImage(
                                                     model = song.artworkUrl(100),
                                                     contentDescription = song.title,
                                                     contentScale = ContentScale.Crop,
-                                                    modifier = Modifier.size(34.dp).focusedArtworkBorder(RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)),
+                                                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(4.dp)),
                                                 )
                                                 Spacer(Modifier.width(10.dp))
                                                 Column(Modifier.weight(1f)) {
-                                                    Text(song.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1)
+                                                    Text(
+                                                        song.title,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (isActiveSong) FontWeight.SemiBold else FontWeight.Normal,
+                                                        color = if (isActiveSong) com.qqmusictv.ui.theme.AppPalette.adaptive(com.qqmusictv.ui.theme.AppPalette.accent, Color(0xFFE6E9F0)) else com.qqmusictv.ui.theme.AppPalette.primary,
+                                                        maxLines = 1,
+                                                    )
                                                     Text(
                                                         listOf(song.artistName, song.albumName)
                                                             .filter { it.isNotBlank() }
                                                             .joinToString(" — "),
-                                                        fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1,
+                                                        fontSize = 12.sp,
+                                                        color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)),
+                                                        maxLines = 1,
                                                     )
+                                                }
+                                                if (isActiveSong) {
+                                                    com.qqmusictv.ui.components.Icon(
+                                                        com.qqmusictv.ui.components.Glyph.PLAY,
+                                                        size = 11.dp,
+                                                        color = com.qqmusictv.ui.theme.AppPalette.adaptive(com.qqmusictv.ui.theme.AppPalette.accent, Color(0xFFE6E9F0)),
+                                                    )
+                                                    Spacer(Modifier.width(6.dp))
                                                 }
                                                 Text(song.durationFormatted, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
                                             }
@@ -391,10 +462,10 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                             }
                         }
                         if (results.albums.isNotEmpty()) {
-                            item(key = "album-heading") {
+                            item(key = "album-heading", contentType = "section_heading") {
                                 Text(tr(R.string.msg_070), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.qqmusictv.ui.theme.AppPalette.primary, modifier = Modifier.padding(start = pageHorizontalInset, end = pageHorizontalInset, bottom = 10.dp))
                             }
-                            itemsIndexed(results.albums.chunked(albumColumns), key = { _, row -> "album-row-${row.first().id}" }) { _, row ->
+                            itemsIndexed(results.albums.chunked(albumColumns), key = { _, row -> "album-row-${row.first().id}" }, contentType = { _, _ -> "album_row" }) { _, row ->
                                 Row(Modifier.fillMaxWidth().padding(horizontal = pageHorizontalInset).padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     row.forEach { album ->
                                         androidx.compose.runtime.key(album.id) {
@@ -408,6 +479,14 @@ fun SearchScreen(playerVm: PlayerViewModel, onAlbumClick: (String) -> Unit = {},
                                 }
                             }
                         }
+                    }
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            color = com.qqmusictv.ui.theme.AppPalette.accent,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(end = pageHorizontalInset, top = 4.dp).size(18.dp),
+                        )
+                    }
                     }
                 }
                 state.query.isNotBlank() && state.error != null -> {
@@ -574,6 +653,46 @@ private fun CategoryTile(name: String, artworkUrl: String?, onClick: () -> Unit)
             ))
             Text(name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
+        }
+    }
+}
+
+
+@Composable
+private fun SearchResultsSkeleton() {
+    val blockColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF1A1D24))
+    val subBlockColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF0F0F5), Color(0xFF15181F))
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = pageHorizontalInset, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.width(96.dp).height(16.dp).clip(RoundedCornerShape(4.dp)).background(blockColor))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                repeat(4) {
+                    Box(Modifier.size(132.dp).clip(RoundedCornerShape(12.dp)).background(blockColor))
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.width(64.dp).height(16.dp).clip(RoundedCornerShape(4.dp)).background(blockColor))
+            repeat(4) { rowIdx ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    repeat(2) { colIdx ->
+                        Row(
+                            Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(34.dp).clip(RoundedCornerShape(4.dp)).background(blockColor))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Box(Modifier.fillMaxWidth(if ((rowIdx + colIdx) % 2 == 0) 0.55f else 0.42f).height(12.dp).clip(RoundedCornerShape(3.dp)).background(blockColor))
+                                Box(Modifier.fillMaxWidth(0.32f).height(10.dp).clip(RoundedCornerShape(3.dp)).background(subBlockColor))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

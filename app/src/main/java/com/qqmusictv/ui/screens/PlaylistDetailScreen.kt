@@ -58,6 +58,21 @@ fun PlaylistDetailScreen(
 ) {
     val tabAwareListState = rememberTabAwareListState(tabBarFocused)
     val state by vm.state.collectAsState()
+    // Observe only discrete song id so progressMs ticks never recompose the track list.
+    val activeSongIdFlow = remember(playerVm) {
+        kotlinx.coroutines.flow.flow {
+            var last: String? = "__INIT__"
+            playerVm.state.collect { st ->
+                val cur = st.currentSong?.id
+                if (cur != last) { last = cur; emit(cur) }
+            }
+        }
+    }
+    val activeSongId by activeSongIdFlow.collectAsState(initial = playerVm.state.value.currentSong?.id)
+    var pendingSongId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeSongId) {
+        if (pendingSongId != null && activeSongId == pendingSongId) pendingSongId = null
+    }
     val playEntryFocus = com.qqmusictv.ui.navigation.rememberDetailPlayEntryFocus(
         ready = state.tracks.isNotEmpty(),
         loading = state.loading,
@@ -159,14 +174,43 @@ fun PlaylistDetailScreen(
         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
             FadeThrough(state to sortedTracks, modifier = Modifier.fillMaxSize(), contentKey = { (state, _) ->
                 Triple(sort, descending, when {
+                    state.error != null && state.tracks.isEmpty() -> "error"
                     state.loading && state.tracks.isEmpty() -> "loading"
                     state.tracks.isEmpty() -> "empty"
                     else -> "content"
                 }) }) { (state, sortedTracks) ->
                 when {
-                    state.loading && state.tracks.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        CircularProgressIndicator(color = com.qqmusictv.ui.theme.AppPalette.accent)
+                    state.error != null && state.tracks.isEmpty() -> {
+                        val errorRetryFocus = remember { FocusRequester() }
+                        LaunchedEffect(state.error, tabBarFocused) {
+                            if (!tabBarFocused) {
+                                androidx.compose.runtime.withFrameNanos { }
+                                runCatching { errorRetryFocus.requestFocus() }
+                            }
+                        }
+                        Box(Modifier.fillMaxSize(), Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(state.error ?: tr(R.string.msg_072), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), fontSize = 15.sp)
+                                Spacer(Modifier.height(16.dp))
+                                Surface(
+                                    onClick = { vm.load(playlistId, artworkUrl) },
+                                    modifier = Modifier
+                                        .focusRequester(errorRetryFocus)
+                                        .returnToTabOnUp(onReturnToTab),
+                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                                    colors = ClickableSurfaceDefaults.colors(containerColor = com.qqmusictv.ui.theme.AppPalette.accent),
+                                ) {
+                                    Text(
+                                        tr(R.string.msg_138),
+                                        color = com.qqmusictv.ui.theme.AppPalette.contentOn(com.qqmusictv.ui.theme.AppPalette.accent),
+                                        fontSize = 15.sp,
+                                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 11.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
+                    state.loading && state.tracks.isEmpty() -> PlaylistTracksSkeleton()
                     state.tracks.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                         Text(tr(R.string.msg_127), color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), fontSize = 14.sp)
                     }
@@ -177,7 +221,7 @@ fun PlaylistDetailScreen(
                         contentPadding = PaddingValues(top = 72.dp, bottom = 48.dp),
                     ) {
                         // Sticky Play/Shuffle header — sort is a round button pushed to the right.
-                        item {
+                        item(key = "playlist_header", contentType = "header") {
                             Row(
                                 modifier = Modifier.fillMaxWidth().returnToTabOnUp(onReturnToTab)
                                     .background(com.qqmusictv.ui.theme.AppPalette.background)
@@ -195,10 +239,17 @@ fun PlaylistDetailScreen(
                                 SortCircleButton(onClick = { showSortDialog = true })
                             }
                         }
-                        trackItems(sortedTracks, playerVm, onLongPress = {song ->
-                            val now=System.currentTimeMillis()
-                            if(menuSongState==null && now-lastDismissMs>600) {menuFromRemote=false;menuSongState=song}
-                        }, onContextMenu = {song -> menuFromRemote=true;menuSongState=song})
+                        trackItems(
+                            tracks = sortedTracks,
+                            playerVm = playerVm,
+                            activeSongId = pendingSongId ?: activeSongId,
+                            onTrackClicked = { pendingSongId = it.id },
+                            onLongPress = { song ->
+                                val now = System.currentTimeMillis()
+                                if (menuSongState == null && now - lastDismissMs > 600) { menuFromRemote = false; menuSongState = song }
+                            },
+                            onContextMenu = { song -> menuFromRemote = true; menuSongState = song },
+                        )
                     }
                     }  // end else block
                 }
@@ -321,22 +372,31 @@ private fun PlaylistSortRow(label: String, selected: Boolean, modifier: Modifier
     }
 }
 
-private fun LazyListScope.trackItems(tracks: List<Song>, playerVm: PlayerViewModel, onLongPress: (Song) -> Unit = {}, onContextMenu: (Song) -> Unit = onLongPress) {
-    val returnKeys=com.qqmusictv.ui.navigation.occurrenceKeys(tracks.map { it.id })
-    items(tracks.size, key = { returnKeys[it] }) { idx ->
+private fun LazyListScope.trackItems(
+    tracks: List<Song>,
+    playerVm: PlayerViewModel,
+    activeSongId: String? = null,
+    onTrackClicked: (Song) -> Unit = {},
+    onLongPress: (Song) -> Unit = {},
+    onContextMenu: (Song) -> Unit = onLongPress,
+) {
+    val returnKeys = com.qqmusictv.ui.navigation.occurrenceKeys(tracks.map { it.id })
+    items(tracks.size, key = { returnKeys[it] }, contentType = { "track_row" }) { idx ->
         val song = tracks[idx]
+        val isActive = activeSongId != null && song.id == activeSongId
         // tvOS 规范：歌曲行聚焦时副标题由「歌手」展开为「歌手 · 专辑」
         var focused by remember { mutableStateOf(false) }
         @OptIn(ExperimentalTvMaterial3Api::class)
         Surface(
-            onClick     = {
+            onClick = {
+                onTrackClicked(song)
                 // Mixed queue: tap plays the whole list from here; playQueueItem routes each
                 // item to the audio engine or the video player.
                 playerVm.playAlbum(tracks, idx)
             },
             onLongClick = { onLongPress(song) },
             onContextMenu = { onContextMenu(song) },
-            modifier = Modifier.fillMaxWidth().animateItem().padding(vertical = 1.dp)
+            modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
                 .onFocusChanged { focused = it.isFocused },
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
             colors = ClickableSurfaceDefaults.colors(
@@ -353,7 +413,21 @@ private fun LazyListScope.trackItems(tracks: List<Song>, playerVm: PlayerViewMod
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("${idx + 1}", fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)), modifier = Modifier.width(24.dp))
+                Box(Modifier.width(24.dp), contentAlignment = Alignment.CenterStart) {
+                    if (isActive) {
+                        Icon(
+                            Glyph.PLAY,
+                            size = 11.dp,
+                            color = com.qqmusictv.ui.theme.AppPalette.adaptive(com.qqmusictv.ui.theme.AppPalette.accent, Color(0xFFE6E9F0)),
+                        )
+                    } else {
+                        Text(
+                            "${idx + 1}",
+                            fontSize = 12.sp,
+                            color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF8E8E93), Color(0xFFA3A3AA)),
+                        )
+                    }
+                }
                 // Music-video frames are 16:9 — show the whole frame in a wide thumbnail
                 // instead of a square crop that lops off the sides. Songs stay square.
                 val thumbMod = if (song.isMusicVideo) Modifier.height(40.dp).aspectRatio(16f / 9f)
@@ -363,7 +437,13 @@ private fun LazyListScope.trackItems(tracks: List<Song>, playerVm: PlayerViewMod
                         AsyncImage(model = song.artworkUrl(120), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(song.title, fontSize = 13.sp, color = com.qqmusictv.ui.theme.AppPalette.primary, maxLines = 1, fontWeight = FontWeight.Medium)
+                    Text(
+                        song.title,
+                        fontSize = 13.sp,
+                        color = if (isActive) com.qqmusictv.ui.theme.AppPalette.adaptive(com.qqmusictv.ui.theme.AppPalette.accent, Color(0xFFE6E9F0)) else com.qqmusictv.ui.theme.AppPalette.primary,
+                        maxLines = 1,
+                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                    )
                     val subtitle = if (focused && song.albumName.isNotEmpty()) "${song.artistName} · ${song.albumName}" else song.artistName
                     Text(subtitle, fontSize = 12.sp, color = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)), maxLines = 1)
                 }
@@ -421,6 +501,41 @@ internal fun PillButton(glyph: Glyph, label: String, base: Color, modifier: Modi
         ) {
             Icon(glyph, size = 15.dp, color = com.qqmusictv.ui.theme.AppPalette.contentOn(base))
             Text(label, fontSize = 14.sp, color = com.qqmusictv.ui.theme.AppPalette.contentOn(base), fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+
+@Composable
+private fun PlaylistTracksSkeleton(rowCount: Int = 7) {
+    val blockColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFE8E8ED), Color(0xFF1A1D24))
+    val subBlockColor = com.qqmusictv.ui.theme.AppPalette.adaptive(Color(0xFFF0F0F5), Color(0xFF15181F))
+    Column(
+        modifier = Modifier.fillMaxSize().padding(top = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        // Play / Shuffle pill placeholders
+        Row(
+            modifier = Modifier.padding(bottom = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.width(116.dp).height(40.dp).clip(RoundedCornerShape(50)).background(blockColor))
+            Box(Modifier.width(104.dp).height(40.dp).clip(RoundedCornerShape(50)).background(subBlockColor))
+        }
+        repeat(rowCount) { idx ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.width(24.dp).height(12.dp).clip(RoundedCornerShape(3.dp)).background(subBlockColor))
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(5.dp)).background(blockColor))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.fillMaxWidth(if (idx % 2 == 0) 0.42f else 0.56f).height(13.dp).clip(RoundedCornerShape(3.dp)).background(blockColor))
+                    Box(Modifier.fillMaxWidth(if (idx % 3 == 0) 0.28f else 0.22f).height(10.dp).clip(RoundedCornerShape(3.dp)).background(subBlockColor))
+                }
+                Box(Modifier.width(34.dp).height(11.dp).clip(RoundedCornerShape(3.dp)).background(subBlockColor))
+            }
         }
     }
 }

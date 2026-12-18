@@ -19,11 +19,12 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class PlaylistDetailState(
-    val loading: Boolean = false,
+    val loading: Boolean = true,
     val tracks: List<Song> = emptyList(),
     val artworkUrl: String? = null,
     val curatorName: String = "",
     val motionUrl: String? = null,
+    val error: String? = null,
 )
 
 @HiltViewModel
@@ -41,16 +42,25 @@ class PlaylistDetailViewModel @Inject constructor(
     private val listType = Types.newParameterizedType(List::class.java, Song::class.java)
 
     fun load(playlistId: String, initialArtworkUrl: String? = null) {
-        if (loadedId == playlistId && _state.value.tracks.isNotEmpty()) return
+        if (loadedId == playlistId && _state.value.tracks.isNotEmpty() && _state.value.error == null) return
+        val switching = loadedId != playlistId
         loadedId = playlistId
+        // Clear previous playlist immediately so switching never flashes stale tracks or empty state.
+        if (switching || _state.value.tracks.isEmpty()) {
+            _state.value = PlaylistDetailState(
+                loading = true,
+                artworkUrl = initialArtworkUrl,
+                error = null,
+            )
+        } else {
+            _state.update { it.copy(loading = true, error = null) }
+        }
 
         viewModelScope.launch {
             val cached = withContext(Dispatchers.IO) { readCache(playlistId) }
             if (loadedId != playlistId) return@launch
             if (cached != null) {
-                _state.value = cached.copy(loading = true, artworkUrl = initialArtworkUrl ?: cached.artworkUrl)
-            } else {
-                _state.value = PlaylistDetailState(loading = true, artworkUrl = initialArtworkUrl)
+                _state.value = cached.copy(loading = true, artworkUrl = initialArtworkUrl ?: cached.artworkUrl, error = null)
             }
 
             launch {
@@ -64,15 +74,24 @@ class PlaylistDetailViewModel @Inject constructor(
                 repo.getPlaylistTracks(playlistId).onSuccess { songs ->
                     if (loadedId != playlistId) return@onSuccess
                     val newState = PlaylistDetailState(
+                        loading    = false,
                         tracks     = songs,
                         artworkUrl = initialArtworkUrl ?: songs.firstOrNull()?.artworkUrl,
                         curatorName = _state.value.curatorName,
                         motionUrl  = _state.value.motionUrl,
+                        error      = null,
                     )
                     _state.value = newState
                     withContext(Dispatchers.IO) { writeCache(playlistId, newState) }
                 }.onFailure {
-                    if (loadedId == playlistId) _state.update { it.copy(loading = false) }
+                    if (loadedId == playlistId) {
+                        _state.update { cur ->
+                            cur.copy(
+                                loading = false,
+                                error = if (cur.tracks.isEmpty()) com.qqmusictv.i18n.tr(com.qqmusictv.R.string.msg_072) else null,
+                            )
+                        }
+                    }
                 }
             }
         }

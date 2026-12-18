@@ -64,12 +64,13 @@ class SearchViewModel @Inject constructor(
     }
 
     fun onQueryChange(q: String) {
-        // Drop stale results immediately; even one Chinese character is a valid query.
+        // Keep previous results visible (dimmed) while debouncing a non-blank query
+        // so the screen never flashes empty/spinner on every keystroke.
         val tooShort = q.isBlank()
         _state.update {
             it.copy(
                 query = q, selectedGenreId = null, genreContent = null,
-                results = null,
+                results = if (tooShort) null else it.results,
                 isLoading = !tooShort,
                 error = null,
             )
