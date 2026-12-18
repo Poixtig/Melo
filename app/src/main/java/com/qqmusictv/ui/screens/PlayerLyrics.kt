@@ -664,7 +664,7 @@ internal fun MarqueeText(
     Box(
         modifier = modifier.clipToBounds().then(
             // When the text is scrolling, dissolve it at BOTH edges instead of hard-cutting.
-            if (overflows) Modifier
+            if (overflows && (scrollState.isScrollInProgress || scrollState.value > 0)) Modifier
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()

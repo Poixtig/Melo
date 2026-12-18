@@ -93,9 +93,9 @@ fun PlaylistDetailScreen(
     val sortedTracks = remember(state.tracks, sort, descending) {
         val base = when (sort) {
             PlaylistSort.DEFAULT -> state.tracks
-            PlaylistSort.TITLE   -> state.tracks.sortedBy { it.title.lowercase() }
-            PlaylistSort.ARTIST  -> state.tracks.sortedBy { it.artistName.lowercase() }
-            PlaylistSort.ALBUM   -> state.tracks.sortedBy { it.albumName.lowercase() }
+            PlaylistSort.TITLE   -> state.tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+            PlaylistSort.ARTIST  -> state.tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.artistName })
+            PlaylistSort.ALBUM   -> state.tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.albumName })
         }
         // Direction applies to real sort fields; DEFAULT reversed = reverse order.
         if (descending) base.reversed() else base

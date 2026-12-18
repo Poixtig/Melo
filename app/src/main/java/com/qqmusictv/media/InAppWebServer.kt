@@ -184,17 +184,24 @@ class InAppWebServer @Inject constructor(
         }
     }
 
-    /** Push one line to every live listener — SSE (web page) and the raw :8081 event stream. */
+    /** 是否有活跃的实时日志订阅客户端（用于主线程跳过昂贵的调试采集，如 stackTrace）。 */
+    fun hasLiveListeners(): Boolean = sseClients.isNotEmpty() || eventClients.isNotEmpty()
+
+    /** Push one line to every live listener — SSE (web page) and the raw :8081 event stream, strictly off the caller thread. */
     private fun broadcastLive(line: String) {
-        if (sseClients.isNotEmpty()) {
-            val sseData = "data: ${line.replace("\n", " ")}\n\n".toByteArray()
-            val deadSse = mutableListOf<java.io.OutputStream>()
-            for (out in sseClients) { try { out.write(sseData); out.flush() } catch (_: Exception) { deadSse.add(out) } }
-            if (deadSse.isNotEmpty()) sseClients.removeAll(deadSse)
-        }
-        if (eventClients.isNotEmpty()) {
-            val eventLine = "${line.replace("\n", " ")}\n".toByteArray()
-            appScope?.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val hasSse = sseClients.isNotEmpty()
+        val hasEvent = eventClients.isNotEmpty()
+        if (!hasSse && !hasEvent) return
+        val clean = line.replace("\n", " ")
+        appScope?.launch(kotlinx.coroutines.Dispatchers.IO) {
+            if (sseClients.isNotEmpty()) {
+                val sseData = "data: $clean\n\n".toByteArray()
+                val deadSse = mutableListOf<java.io.OutputStream>()
+                for (out in sseClients) { try { out.write(sseData); out.flush() } catch (_: Exception) { deadSse.add(out) } }
+                if (deadSse.isNotEmpty()) sseClients.removeAll(deadSse)
+            }
+            if (eventClients.isNotEmpty()) {
+                val eventLine = "$clean\n".toByteArray()
                 val dead = mutableListOf<java.io.OutputStream>()
                 for (out in eventClients) { try { out.write(eventLine); out.flush() } catch (_: Exception) { dead.add(out) } }
                 if (dead.isNotEmpty()) eventClients.removeAll(dead)
@@ -316,6 +323,7 @@ class InAppWebServer @Inject constructor(
         private const val STREAM_URL_TTL_MS = 8 * 60 * 1000L
         private const val STREAM_URL_CACHE_MAX = 200
         private const val MAX_POST_BODY_BYTES = 1_048_576
+        private const val MAX_LIVE_CLIENTS = 4
         private val LOG_TIME_FMT: ThreadLocal<SimpleDateFormat> = object : ThreadLocal<SimpleDateFormat>() {
             override fun initialValue(): SimpleDateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
         }
@@ -458,6 +466,9 @@ class InAppWebServer @Inject constructor(
             val backlog = synchronized(logs) { logs.toList() }
             for (l in backlog) { out.write("${l}\n".toByteArray()) }
             out.write("===== LIVE =====\n".toByteArray()); out.flush()
+            while (eventClients.size >= MAX_LIVE_CLIENTS) {
+                runCatching { eventClients.removeAt(0).close() }
+            }
             eventClients.add(out)
             try {
                 while (running && !socket.isClosed && eventClients.contains(out)) {
@@ -473,6 +484,9 @@ class InAppWebServer @Inject constructor(
         val cors = WebServerSecurity.corsHeaderFor(hdrs["origin"], hdrs["host"], endpoint.value.address)
         val header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n$cors\r\n"
         out.write(header.toByteArray()); out.flush()
+        while (sseClients.size >= MAX_LIVE_CLIENTS) {
+            runCatching { sseClients.removeAt(0).close() }
+        }
         sseClients.add(out)
         try {
             var ticks = 0
@@ -491,13 +505,13 @@ class InAppWebServer @Inject constructor(
 
     private fun send(out: BufferedOutputStream, code: Int, type: String, body: String, extra: String = "") {
         val bytes = body.toByteArray()
-        val status = mapOf(200 to "OK", 302 to "Found", 303 to "See Other", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found")[code] ?: "Error"
+        val status = mapOf(200 to "OK", 302 to "Found", 303 to "See Other", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found", 413 to "Payload Too Large", 502 to "Bad Gateway")[code] ?: "Error"
         val resp = "HTTP/1.1 $code $status\r\nContent-Type: $type; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n$extra\r\n"
         out.write(resp.toByteArray()); out.write(bytes)
     }
 
     private fun sendBinary(out: BufferedOutputStream, code: Int, type: String, bytes: ByteArray, extra: String = "") {
-        val status = mapOf(200 to "OK", 302 to "Found", 303 to "See Other", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found")[code] ?: "Error"
+        val status = mapOf(200 to "OK", 302 to "Found", 303 to "See Other", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found", 413 to "Payload Too Large", 502 to "Bad Gateway")[code] ?: "Error"
         val resp = "HTTP/1.1 $code $status\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n$extra\r\n"
         out.write(resp.toByteArray()); out.write(bytes)
     }
@@ -509,9 +523,9 @@ class InAppWebServer @Inject constructor(
             send(out, 404, "text/plain", "No debug zip yet. Open Dev menu → Export logs first.")
             return
         }
-        val bytes = zip.readBytes()
-        sendBinary(out, 200, "application/zip", bytes,
-            "Content-Disposition: attachment; filename=\"${zip.name}\"\r\n")
+        val resp = "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: ${zip.length()}\r\nConnection: close\r\nContent-Disposition: attachment; filename=\"${zip.name}\"\r\n\r\n"
+        out.write(resp.toByteArray())
+        zip.inputStream().use { input -> input.copyTo(out, 8192) }
     }
 
     private fun redirect(out: BufferedOutputStream, to: String) = send(out, 303, "text/plain", "", "Location: $to\r\n")

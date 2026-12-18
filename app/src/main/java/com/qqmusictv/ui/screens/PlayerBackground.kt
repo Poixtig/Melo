@@ -177,6 +177,18 @@ private fun DynamicBackground(artworkUrlTemplate: String?, songKey: String, beat
     // them below, so the orbs hold completely still).
     val moving = playing && !reduceMotion
     val frozen = remember { floatArrayOf(0f, 0f, 0f, 0f) }
+    val dynColors = remember { Array(4) { Color.Transparent } }
+    val dynBandRide = remember { FloatArray(4) }
+    val dynNudge = remember { Array(4) { Offset.Zero } }
+    val dynCenters = remember { Array(4) { Offset.Zero } }
+    val orbColors = remember { Array(3) { Color.Transparent } }
+    val orbLevels = remember { FloatArray(3) }
+    val orbDrift = remember { FloatArray(3) }
+    val orbAnchorX = remember { floatArrayOf(0.52f, 0.62f, 0.72f) }
+    val orbAnchorY = remember { floatArrayOf(0.44f, 0.56f, 0.46f) }
+    val orbPhase = remember { floatArrayOf(0f, 2.1f, 4.2f) }
+    val orbSizeRide = remember { floatArrayOf(0.75f, 0.85f, 1.05f) }
+    val orbBaseR = remember { FloatArray(3) }
     LaunchedEffect(moving) {
         if (!moving) { frozen[0] = t1s.value; frozen[1] = t2s.value; frozen[2] = t3s.value; frozen[3] = t4s.value }
     }
@@ -200,33 +212,21 @@ private fun DynamicBackground(artworkUrlTemplate: String?, songKey: String, beat
                 // (fast, high). Each rides an ellipse on its own animator+phase so the composition
                 // never repeats, swells on its band, and glows from a palette colour.
                 // Small drift toward the next accent so colour evolves but each orb keeps its identity.
-                val orbColors = List(3) { i -> lerp(animatedStates[i % n].value, animatedStates[(i + 1) % n].value, 0.05f + 0.10f * floatArrayOf(t1, t2, t3)[i]) }
-                val orbLevels = floatArrayOf(band0State.value * motionAmp, band1State.value * motionAmp, band2State.value * motionAmp)
-                // Pushed right of the album art (which sits in the left column) so no orb hides behind it.
-                val anchorX = floatArrayOf(0.52f, 0.62f, 0.72f)
-                val anchorY = floatArrayOf(0.44f, 0.56f, 0.46f)
-                val phase   = floatArrayOf(0f, 2.1f, 4.2f)
-                val drift   = floatArrayOf(t1, t2, t3)
+                orbDrift[0] = t1; orbDrift[1] = t2; orbDrift[2] = t3
+                orbLevels[0] = band0State.value * motionAmp
+                orbLevels[1] = band1State.value * motionAmp
+                orbLevels[2] = band2State.value * motionAmp
+                val minSide = minOf(w, h)
+                orbBaseR[0] = minSide * 0.26f; orbBaseR[1] = minSide * 0.21f; orbBaseR[2] = minSide * 0.16f
                 val twoPi = (2.0 * Math.PI).toFloat()
-                // Smaller orbs than the full-screen blobs — a projector glow is a light source, not a
-                // wash. Wider drift so they still roam the frame at the smaller size.
-                // Per-band character so the three read as three: bass is the big slow one, treble the
-                // small snappy one, vocal in between. Each is DIM at rest and swells hard on its band,
-                // so the beat is the difference you see — not a constant wash.
-                val bandBaseR = floatArrayOf(minOf(w, h) * 0.26f, minOf(w, h) * 0.21f, minOf(w, h) * 0.16f)
-                val sizeRide  = floatArrayOf(0.75f, 0.85f, 1.05f)   // treble punches biggest relative to size
                 for (i in 0 until 3) {
+                    orbColors[i] = lerp(animatedStates[i % n].value, animatedStates[(i + 1) % n].value, 0.05f + 0.10f * orbDrift[i])
                     val lvl = orbLevels[i]
-                    // Gentler drift so the orbs roam slowly instead of swimming around the frame.
-                    val cx = anchorX[i] * w + cos(drift[i] * twoPi + phase[i]) * 0.08f * w
-                    val cy = anchorY[i] * h + sin(drift[i] * twoPi + phase[i]) * 0.045f * h
+                    val cx = orbAnchorX[i] * w + cos(orbDrift[i] * twoPi + orbPhase[i]) * 0.08f * w
+                    val cy = orbAnchorY[i] * h + sin(orbDrift[i] * twoPi + orbPhase[i]) * 0.045f * h
                     val c = Offset(cx, cy)
                     val col = orbColors[i]
-                    // Halo alpha now RIDES the beat: dim at rest (won't wash the lyrics), bright on the
-                    // hit. On true black under Screen blend that's exactly the expressive pulse we want.
-                    // Intensity (amp) scales the SWELL, not the base: Calm barely moves, Crazy swings big
-                    // and bright. Generous caps so higher tiers stay visibly punchier instead of clipping.
-                    val r = bandBaseR[i] * (1f + (lvl * sizeRide[i] * amp).coerceAtMost(2.2f))
+                    val r = orbBaseR[i] * (1f + (lvl * orbSizeRide[i] * amp).coerceAtMost(2.2f))
                     val haloA = (0.24f + lvl * 0.42f * amp).coerceAtMost(0.9f)
                     drawCircle(
                         brush = Brush.radialGradient(listOf(col.copy(alpha = haloA), col.copy(alpha = 0f)), center = c, radius = r),
@@ -271,45 +271,36 @@ private fun DynamicBackground(artworkUrlTemplate: String?, songKey: String, beat
             // the whole thing into one moving gradient wash. One colour per blob + smaller radius
             // (below) lets the separate colours read as distinct pools, like the oil-painting
             // patches, instead of averaging into a single tint.
-            val colors4 = List(4) { i -> animatedStates[i % n].value }
+            for (i in 0 until 4) dynColors[i] = animatedStates[i % n].value
             val eAmp = (energy * amp).coerceIn(0f, 2.2f)
-            // Per-corner band ride (projector-mode flavour): each corner breathes on its own
-            // frequency band on top of the shared beat, so bass thumps two corners and treble
-            // shimmers the other two — the palette pools now read the spectrum, not one pulse.
-            val bandRide = floatArrayOf(
-                band0State.value,   // top-left  → bass
-                band2State.value,   // top-right → treble
-                band1State.value,   // bot-left  → vocal/mid
-                band0State.value,   // bot-right → bass
-            )
+            dynBandRide[0] = band0State.value
+            dynBandRide[1] = band2State.value
+            dynBandRide[2] = band1State.value
+            dynBandRide[3] = band0State.value
+            val maxSide = maxOf(w, h)
             val beatScale = 1f + eAmp * 0.25f
-            val beatAlpha = (0.60f + eAmp * 0.20f).coerceAtMost(0.95f)
-            // Smaller than the old 0.62 so blobs overlap less and stay recognisably separate colours.
-            val r = maxOf(w, h) * 0.42f * beatScale
-            val nudge = eAmp * maxOf(w, h) * 0.02f
-            val nudgeOffsets = listOf(
-                Offset( nudge,  nudge * 0.5f),
-                Offset(-nudge, -nudge * 0.7f),
-                Offset( nudge * 0.6f, -nudge),
-                Offset(-nudge * 0.4f,  nudge * 0.8f),
-            )
-            val centers = listOf(
-                Offset(lerp(0.02f, 0.28f, t1) * w, lerp(0.05f, 0.32f, t2) * h),
-                Offset(lerp(0.72f, 0.98f, t2) * w, lerp(0.05f, 0.35f, t3) * h),
-                Offset(lerp(0.05f, 0.30f, t3) * w, lerp(0.68f, 0.95f, t1) * h),
-                Offset(lerp(0.70f, 0.98f, t1) * w, lerp(0.65f, 0.95f, t3) * h),
-            ).mapIndexed { i, c -> c + nudgeOffsets[i] }
-            colors4.take(blobCount).forEachIndexed { i, color ->
-                val ride = (bandRide[i] * amp).coerceIn(0f, 1.6f)
+            val beatAlpha = (0.56f + eAmp * 0.18f).coerceAtMost(0.88f)
+            val r = maxSide * 0.42f * beatScale
+            val nudge = eAmp * maxSide * 0.02f
+            dynNudge[0] = Offset( nudge,  nudge * 0.5f)
+            dynNudge[1] = Offset(-nudge, -nudge * 0.7f)
+            dynNudge[2] = Offset( nudge * 0.6f, -nudge)
+            dynNudge[3] = Offset(-nudge * 0.4f,  nudge * 0.8f)
+            dynCenters[0] = Offset(lerp(0.02f, 0.28f, t1) * w, lerp(0.05f, 0.32f, t2) * h) + dynNudge[0]
+            dynCenters[1] = Offset(lerp(0.72f, 0.98f, t2) * w, lerp(0.05f, 0.35f, t3) * h) + dynNudge[1]
+            dynCenters[2] = Offset(lerp(0.05f, 0.30f, t3) * w, lerp(0.68f, 0.95f, t1) * h) + dynNudge[2]
+            dynCenters[3] = Offset(lerp(0.70f, 0.98f, t1) * w, lerp(0.65f, 0.95f, t3) * h) + dynNudge[3]
+            for (i in 0 until blobCount) {
+                val color = dynColors[i]
+                val ride = (dynBandRide[i] * amp).coerceIn(0f, 1.6f)
                 val rr = r * (1f + ride * 0.30f)
-                val aa = (beatAlpha + ride * 0.18f).coerceAtMost(0.98f)
+                val aa = (beatAlpha + ride * 0.15f).coerceAtMost(0.92f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         listOf(color.copy(alpha = aa), color.copy(alpha = 0f)),
-                        center = centers[i], radius = rr,
+                        center = dynCenters[i], radius = rr,
                     ),
-                    radius = rr, center = centers[i],
-                    blendMode = BlendMode.Screen,
+                    radius = rr, center = dynCenters[i],
                 )
             }
             // Center darkening
@@ -351,7 +342,7 @@ internal fun MusicalDots(
             Box(
                 Modifier.size(10.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = alpha)),
+                    .background(Color(0xFFE6E9F0).copy(alpha = alpha)),
             )
         }
     }

@@ -61,18 +61,27 @@ class MediaPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null || intent.action == ACTION_STOP) {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        val hadPendingStart = pendingStart.getAndSet(false)
+        val shouldStop = pendingStop.getAndSet(false) || intent == null || intent.action == ACTION_STOP
         val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         } else {
             0
         }
+        if (shouldStop) {
+            // Android 14: 若刚调用了 startForegroundService() 又立即停播，必须先完成一次 startForeground
+            // 再执行 stopForeground/stopSelf，避免系统主循环异步抛出 ForegroundServiceDidNotStartInTimeException。
+            if (hadPendingStart) {
+                runCatching {
+                    ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(intent ?: Intent()), fgsType)
+                }
+            }
+            runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+            return START_NOT_STICKY
+        }
         runCatching {
-            ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(intent), fgsType)
+            ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(intent!!), fgsType)
         }.onFailure {
             stopSelf()
         }
@@ -124,6 +133,8 @@ class MediaPlaybackService : Service() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_ARTIST = "artist"
         const val EXTRA_ALBUM = "album"
+        private val pendingStart = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val pendingStop = java.util.concurrent.atomic.AtomicBoolean(false)
 
         /** 启动前台 Service（在播放时调用）。 */
         fun startPlayback(
@@ -132,6 +143,8 @@ class MediaPlaybackService : Service() {
             artist: String? = null,
             album: String? = null
         ) {
+            pendingStop.set(false)
+            pendingStart.set(true)
             val intent = Intent(ctx, MediaPlaybackService::class.java).apply {
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_ARTIST, artist)
@@ -143,11 +156,18 @@ class MediaPlaybackService : Service() {
                 } else {
                     ctx.startService(intent)
                 }
+            }.onFailure {
+                pendingStart.set(false)
             }
         }
 
-        /** 停止前台 Service（暂停/停止播放时调用；直接使用 stopService 避免 Android 14 后台启动受限）。 */
+        /** 停止前台 Service（暂停/停止播放时调用；若 startForeground 尚未入站则标记等待 onStartCommand 收口）。 */
         fun stopPlayback(ctx: Context) {
+            if (pendingStart.get()) {
+                pendingStop.set(true)
+                return
+            }
+            pendingStop.set(false)
             runCatching { ctx.stopService(Intent(ctx, MediaPlaybackService::class.java)) }
         }
     }

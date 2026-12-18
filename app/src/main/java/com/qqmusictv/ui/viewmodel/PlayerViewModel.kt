@@ -172,6 +172,7 @@ class PlayerViewModel @Inject constructor(
     internal var attachedSourceGeneration = -1
 
     internal var radioRetryJob: kotlinx.coroutines.Job? = null
+    private var serviceStopJob: kotlinx.coroutines.Job? = null
     private var errorRetryJob: kotlinx.coroutines.Job? = null
     private var sessionRebuildJob: kotlinx.coroutines.Job? = null
     private var transientRetrySongId: String? = null
@@ -202,6 +203,7 @@ class PlayerViewModel @Inject constructor(
             awaitingSongStart = null
             _state.update { it.copy(isLoading = false) }
         }
+        serviceStopJob?.cancel()
         radioRetryJob?.cancel()
         errorRetryJob?.cancel()
         sessionRebuildJob?.cancel(); radioRetryJob = null
@@ -484,12 +486,18 @@ class PlayerViewModel @Inject constructor(
             // 不挂 Service 让系统可以在 Home 后回收资源）。
             if (backgroundPlayEnabled) {
                 if (isPlaying) {
+                    serviceStopJob?.cancel()
+                    serviceStopJob = null
                     val title = _state.value.currentSong?.title
                     val artist = _state.value.currentSong?.artistName
                     val album = _state.value.currentSong?.albumName
                     com.qqmusictv.media.MediaPlaybackService.startPlayback(context, title, artist, album)
                 } else {
-                    com.qqmusictv.media.MediaPlaybackService.stopPlayback(context)
+                    serviceStopJob?.cancel()
+                    serviceStopJob = viewModelScope.launch {
+                        kotlinx.coroutines.delay(300L)
+                        com.qqmusictv.media.MediaPlaybackService.stopPlayback(context)
+                    }
                 }
             }
         }
@@ -1349,9 +1357,13 @@ class PlayerViewModel @Inject constructor(
         val songs = selection.songs
         if (songs.isEmpty()) return
         if (openPlayer) _userPlaybackRequests.value++
-        val stack = Thread.currentThread().stackTrace
-        val callers = (3..7).mapNotNull { stack.getOrNull(it) }.joinToString(" ← ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
-        webServer.addLog("PLR", "playAlbum size=${songs.size} idx=$startIndex shuffle=$shuffle << $callers")
+        if (com.qqmusictv.BuildConfig.DEBUG || webServer.hasLiveListeners()) {
+            val stack = Thread.currentThread().stackTrace
+            val callers = (3..7).mapNotNull { stack.getOrNull(it) }.joinToString(" ← ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+            webServer.addLog("PLR", "playAlbum size=${songs.size} idx=$startIndex shuffle=$shuffle << $callers")
+        } else {
+            webServer.addLog("PLR", "playAlbum size=${songs.size} idx=$startIndex shuffle=$shuffle")
+        }
         lastErrorKey = null
         hasPlayedSomething = true
         val idx = selection.index

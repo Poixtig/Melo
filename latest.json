@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.16",
-  "versionCode": 38,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.16/Melo-v0.4.16-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.16/Melo-v0.4.16-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.16",
-  "notes": "Melo v0.4.16（全仓 P2 收尾优化：列表稳定 Key 与热日志零额外分配）：\n1. 补齐 CategoryScreen、GenreScreen 与 LibraryScreen 歌单弹窗最后 3 处列表项稳定 key，消除局部刷新整行重组；\n2. InAppWebServer.addLog 与 NetworkLog 改用 ThreadLocal<SimpleDateFormat> 及预编译正则，消除高频日志下的临时对象分配。"
+  "versionName": "0.4.17",
+  "versionCode": 39,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.17/Melo-v0.4.17-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.17/Melo-v0.4.17-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.17",
+  "notes": "Melo v0.4.17（交叉核验深度加固：Android 14 前台服务防竞态、SSE 异步写与 Mali-G52 渲染减负）：\n1. P0 前台服务防崩溃：MediaPlaybackService 引入 pendingStart/pendingStop 原子握手并在 PlayerViewModel 增加 300ms 停服去抖，消除快速 play→pause 触发 ForegroundServiceDidNotStartInTimeException 的隐患；\n2. P0/P1 局域网服务加固：InAppWebServer.broadcastLive() 全部异步投递至 Dispatchers.IO 并限制最大 4 个并发实时日志连接；/debug.zip 改流式传输并补齐 HTTP 413/502 状态文本；\n3. P1 流畅性与 Mini LED 收口：PlayerBackground 预分配绘制缓冲并移除 DYNAMIC 模式 BlendMode.Screen 离屏混合；playAlbum() 仅在 DEBUG 或有活跃日志客户端时抓取 stackTrace；MarqueeText 静止期跳过 Offscreen 层；MusicalDots 改用柔白 #E6E9F0；歌单排序改用 String.CASE_INSENSITIVE_ORDER 零拷贝比较。"
 }
