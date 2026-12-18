@@ -1,8 +1,8 @@
 {
-  "versionName": "0.4.17",
-  "versionCode": 39,
-  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.17/Melo-v0.4.17-armeabi-v7a-release.apk",
-  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.17/Melo-v0.4.17-armeabi-v7a-release.apk",
-  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.17",
-  "notes": "Melo v0.4.17（交叉核验深度加固：Android 14 前台服务防竞态、SSE 异步写与 Mali-G52 渲染减负）：\n1. P0 前台服务防崩溃：MediaPlaybackService 引入 pendingStart/pendingStop 原子握手并在 PlayerViewModel 增加 300ms 停服去抖，消除快速 play→pause 触发 ForegroundServiceDidNotStartInTimeException 的隐患；\n2. P0/P1 局域网服务加固：InAppWebServer.broadcastLive() 全部异步投递至 Dispatchers.IO 并限制最大 4 个并发实时日志连接；/debug.zip 改流式传输并补齐 HTTP 413/502 状态文本；\n3. P1 流畅性与 Mini LED 收口：PlayerBackground 预分配绘制缓冲并移除 DYNAMIC 模式 BlendMode.Screen 离屏混合；playAlbum() 仅在 DEBUG 或有活跃日志客户端时抓取 stackTrace；MarqueeText 静止期跳过 Offscreen 层；MusicalDots 改用柔白 #E6E9F0；歌单排序改用 String.CASE_INSENSITIVE_ORDER 零拷贝比较。"
+  "versionName": "0.4.18",
+  "versionCode": 40,
+  "apkUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.18/Melo-v0.4.18-armeabi-v7a-release.apk",
+  "downloadUrl": "https://github.com/Poixtig/Melo/releases/download/v0.4.18/Melo-v0.4.18-armeabi-v7a-release.apk",
+  "releaseUrl": "https://github.com/Poixtig/Melo/releases/tag/v0.4.18",
+  "notes": "Melo v0.4.18（P0-P2 微创体验精修：搜索防抖保留、歌单首帧防闪与焦点打磨）：\n1. P0 歌单首帧防闪与错误重试：PlaylistDetailState 默认 loading=true 并新增 error 字段，切歌单同步清空旧曲目防残影；加载态替换为 7 行等高石墨灰骨架屏，无缓存且网络失败时展示错误提示与自动落焦「重试」按钮；\n2. P0 搜索体验与焦点修复：改词防抖保留旧结果压暗显示（alpha=0.48）配轻量刷新圈，首次空搜展示骨架屏；editing 改为 rememberSaveable，搜索栏外层统一追踪 hasFocus（向右移到清空按钮不再退出编辑态），ReturnFocusLayer 仅限定于编辑态内；\n3. P1 列表稳定性与即时反馈：歌单与搜索仅订阅离散 currentSongId 屏蔽 progressMs 高频重组，增加柔白 #E6E9F0 播放指示与点击即时反馈；补齐 LazyColumn 缺失的 key/contentType，移除歌单行无条件 animateItem；搜索单曲升级整行柔石墨焦点高亮；\n4. P2 菜单对齐：搜索单曲长按/菜单键补齐「电台」与「加入歌单」（复用 AddToDialog），与歌单/专辑详情页一致。"
 }
